@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
+
+import '../core/supabase_config.dart';
 
 class GpsFix {
   const GpsFix({
@@ -22,6 +26,28 @@ class GpsException implements Exception {
   String toString() => message;
 }
 
+class InstalledAppVersionInfo {
+  const InstalledAppVersionInfo({
+    required this.versionName,
+    required this.versionCode,
+    required this.packageName,
+  });
+
+  final String versionName;
+  final int versionCode;
+  final String packageName;
+}
+
+class ApkInstallException implements Exception {
+  const ApkInstallException(this.code, this.message);
+
+  final String code;
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class NativeBridge {
   NativeBridge._();
 
@@ -29,6 +55,8 @@ class NativeBridge {
       MethodChannel('com.cartowing.app/storage');
   static const MethodChannel _locationChannel =
       MethodChannel('com.cartowing.app/location');
+  static const MethodChannel _updaterChannel =
+      MethodChannel('com.cartowing.app/updater');
 
   static final Map<String, String> _memoryFallback = {};
 
@@ -84,7 +112,10 @@ class NativeBridge {
       final lng = (raw['lng'] as num?)?.toDouble();
       final acc = (raw['accuracy'] as num?)?.toDouble();
       if (lat == null || lng == null || lat.isNaN || lng.isNaN) {
-        throw const GpsException('GPS_ERROR', 'Invalid GPS coordinates received.');
+        throw const GpsException(
+          'GPS_ERROR',
+          'Invalid GPS coordinates received.',
+        );
       }
       return GpsFix(lat: lat, lng: lng, accuracy: acc);
     } on PlatformException catch (ex) {
@@ -96,6 +127,89 @@ class NativeBridge {
       throw const GpsException(
         'UNSUPPORTED',
         'GPS hardware channel is only available on Android and iOS devices.',
+      );
+    }
+  }
+
+  static Future<InstalledAppVersionInfo> getInstalledAppVersion() async {
+    try {
+      final raw = await _updaterChannel
+          .invokeMapMethod<String, dynamic>('getAppVersionInfo');
+      if (raw != null) {
+        return InstalledAppVersionInfo(
+          versionName: (raw['versionName'] ?? SupabaseAppConfig.appVersion)
+              .toString(),
+          versionCode:
+              (raw['versionCode'] as num?)?.toInt() ?? SupabaseAppConfig.appBuildNumber,
+          packageName:
+              (raw['packageName'] ?? 'com.cartowing.car_towing_flutter')
+                  .toString(),
+        );
+      }
+    } catch (_) {
+      // Fall back to compiled pubspec version in non-native tests
+    }
+    return const InstalledAppVersionInfo(
+      versionName: SupabaseAppConfig.appVersion,
+      versionCode: SupabaseAppConfig.appBuildNumber,
+      packageName: 'com.cartowing.car_towing_flutter',
+    );
+  }
+
+  static Future<String> getUpdateStorageDir() async {
+    try {
+      final dir =
+          await _updaterChannel.invokeMethod<String>('getUpdateStorageDir');
+      if (dir != null && dir.isNotEmpty) return dir;
+    } catch (_) {
+      // Fallback for non-Android unit tests
+    }
+    final fallbackDir = Directory('${Directory.systemTemp.path}/car_towing_updates');
+    if (!fallbackDir.existsSync()) {
+      fallbackDir.createSync(recursive: true);
+    }
+    return fallbackDir.path;
+  }
+
+  static Future<bool> canRequestPackageInstalls() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final allowed =
+          await _updaterChannel.invokeMethod<bool>('canRequestPackageInstalls');
+      return allowed ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> openUnknownAppsSettings() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _updaterChannel.invokeMethod<bool>('openUnknownAppsSettings');
+    } on PlatformException catch (ex) {
+      throw ApkInstallException(
+        ex.code,
+        ex.message ?? 'Unable to open Install Unknown Apps settings.',
+      );
+    }
+  }
+
+  static Future<void> verifyAndInstallApk(String filePath) async {
+    if (!Platform.isAndroid) {
+      throw const ApkInstallException(
+        'UNSUPPORTED_PLATFORM',
+        'Direct APK installation is only supported on Android devices.',
+      );
+    }
+    try {
+      await _updaterChannel.invokeMethod<bool>(
+        'verifyAndInstallApk',
+        {'filePath': filePath},
+      );
+    } on PlatformException catch (ex) {
+      throw ApkInstallException(
+        ex.code,
+        ex.message ?? 'Unable to launch Android package installer.',
       );
     }
   }

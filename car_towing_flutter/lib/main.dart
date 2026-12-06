@@ -7,6 +7,8 @@ import 'screens/auth_screen.dart';
 import 'screens/customer_dashboard_screen.dart';
 import 'screens/driver_dashboard_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/app_update_service.dart';
+import 'widgets/update_dialog.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,9 +23,26 @@ class CarTowingApp extends StatefulWidget {
 }
 
 class _CarTowingAppState extends State<CarTowingApp> {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _booting = true;
+  bool _updateCheckScheduled = false;
   SessionContext? _session;
   String? _bootError;
+
+  void _triggerStartupUpdateCheck() {
+    if (_updateCheckScheduled) return;
+    _updateCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final result = await AppUpdateService.instance.checkForUpdate();
+      final navContext = _navigatorKey.currentContext;
+      if (!mounted || navContext == null || !navContext.mounted || result == null) {
+        return;
+      }
+      if (result.updateAvailable && result.shouldShowPrompt) {
+        await AppUpdateDialog.show(navContext, result: result);
+      }
+    });
+  }
 
   void _handleAuthenticated(SessionContext ctx) {
     setState(() {
@@ -31,6 +50,7 @@ class _CarTowingAppState extends State<CarTowingApp> {
       _session = ctx;
       _bootError = null;
     });
+    _triggerStartupUpdateCheck();
   }
 
   void _handleUnauthenticated([String? error]) {
@@ -39,6 +59,7 @@ class _CarTowingAppState extends State<CarTowingApp> {
       _session = null;
       _bootError = error;
     });
+    _triggerStartupUpdateCheck();
   }
 
   void _handleProfileUpdated(UserProfile updated) {
@@ -87,6 +108,7 @@ class _CarTowingAppState extends State<CarTowingApp> {
     }
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       title: 'CAR TOWING APP',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.buildLightTheme(),

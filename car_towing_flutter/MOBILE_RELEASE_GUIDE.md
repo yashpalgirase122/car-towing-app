@@ -109,6 +109,36 @@ A ready-to-run workflow is included at `../.github/workflows/build-mobile.yml`:
 
 ---
 
-## 5. Branding Assets Included
+## 5. Android In-App Update System (Direct APK Distribution)
+
+Because **CAR TOWING APP** is distributed directly as an APK in addition to Play Store releases, the app includes an automatic and manual In-App Update system:
+
+- **Remote Update Manifest**: `../app-update.json` (served over HTTPS at `https://raw.githubusercontent.com/yashpalgirase122/car-towing-app/main/app-update.json`).
+- Supported JSON fields:
+  ```json
+  {
+    "latest_version": "1.0.1",
+    "minimum_supported_version": "1.0.0",
+    "apk_download_url": "https://github.com/yashpalgirase122/car-towing-app/releases/download/v1.0.1/app-release.apk",
+    "release_notes": "Summary of what changed in this release.",
+    "force_update": false
+  }
+  ```
+- **Behavior**:
+  - Checks automatically once at app startup (and anytime from **Profile → Check for App Updates**).
+  - Optional updates (`force_update: false` and `installed >= minimum_supported_version`) show **Update Now** and **Later** (dismissing snoozes startup popups for that version for 24 hours).
+  - Mandatory updates (`force_update: true` or `installed < minimum_supported_version`) hide **Later** and block dismissal until updated.
+  - Downloads only from `https://` URLs with live progress, verifies ZIP/APK archive headers + Android `PackageManager.getPackageArchiveInfo` + package ID match (`com.cartowing.car_towing_flutter`), prompts the user for Android **Install unknown apps** permission if needed, and opens the official Android Package Installer (`FileProvider` + `ACTION_VIEW`). **Silent/background installation is never attempted.**
+
+### How to Publish a New Android APK Update
+1. Bump `version` in `car_towing_flutter/pubspec.yaml` (e.g. `1.0.1+2`) and `SupabaseAppConfig.appVersion` / `appBuildNumber` in `lib/core/supabase_config.dart`.
+2. Commit and push to GitHub `main` — `.github/workflows/build-mobile.yml` builds the new `app-release.apk`.
+3. Download `car-towing-app-release-apk`, extract `app-release.apk`, and attach it to a new **GitHub Release** (e.g. tag `v1.0.1`) so it gets a permanent HTTPS download URL.
+4. Update `../app-update.json` with the new `latest_version`, `apk_download_url`, `release_notes`, and `force_update` / `minimum_supported_version`, then commit and push `app-update.json` to `main`.
+5. Already-installed Android apps detect the new version automatically on next launch and guide users through downloading and installing via Android's standard Package Installer.
+
+---
+
+## 6. Branding Assets Included
 - Android adaptive/legacy launcher icons (`android/app/src/main/res/mipmap-*/ic_launcher.png`) and dark-navy launch splash (`drawable/launch_background.xml`, `drawable-v21/launch_background.xml`, `drawable/splash_logo.png`).
 - iOS `AppIcon.appiconset` (20px to 1024x1024 opaque icons) and `LaunchScreen.storyboard` + `LaunchImage.imageset`.

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../core/supabase_config.dart';
 import '../models/app_models.dart';
+import '../services/app_update_service.dart';
+import '../services/native_bridge.dart';
 import '../services/realtime_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/brand_widgets.dart';
+import '../widgets/update_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -26,6 +30,48 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   bool _saving = false;
+  bool _checkingUpdate = false;
+  String _versionLabel =
+      '${SupabaseAppConfig.appVersion} (${SupabaseAppConfig.appBuildNumber})';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInstalledVersion();
+  }
+
+  Future<void> _loadInstalledVersion() async {
+    final info = await NativeBridge.getInstalledAppVersion();
+    if (!mounted) return;
+    setState(() {
+      _versionLabel = '${info.versionName} (${info.versionCode})';
+    });
+  }
+
+  Future<void> _checkUpdatesManually() async {
+    setState(() => _checkingUpdate = true);
+    try {
+      final result =
+          await AppUpdateService.instance.checkForUpdate(manual: true);
+      if (!mounted) return;
+      if (result != null && result.updateAvailable) {
+        await AppUpdateDialog.show(context, result: result);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('CAR TOWING APP is up to date (v$_versionLabel).'),
+          ),
+        );
+      }
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(SupabaseService.instance.friendlyError(err))),
+      );
+    } finally {
+      if (mounted) setState(() => _checkingUpdate = false);
+    }
+  }
 
   Future<void> _showEditDialog() async {
     final formKey = GlobalKey<FormState>();
@@ -246,10 +292,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ? 'Realtime WebSocket Active'
                         : 'Auto Polling Active',
                   ),
-                  const _InfoRow(label: 'Release Version', value: '1.0.0 (1)'),
+                  _InfoRow(label: 'Installed Version', value: _versionLabel),
                   const _InfoRow(
                     label: 'Updates',
-                    value: 'Dynamic Catalog & Remote Config Enabled',
+                    value: 'Dynamic Catalog & Remote App Updates',
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _checkingUpdate ? null : _checkUpdatesManually,
+                    icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+                    label: Text(
+                      _checkingUpdate
+                          ? 'Checking for Updates...'
+                          : 'Check for App Updates',
+                    ),
                   ),
                 ],
               ),
