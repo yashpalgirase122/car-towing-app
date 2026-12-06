@@ -1,0 +1,9 @@
+# Supabase local config (never commit real URL/anon key if private, or local overrides)
+supabase/config.js
+.env
+.env.*
+*.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,2645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CAR TOWING APP — Your Roadside Rescue Partner</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="prototype-stage">
+    <!-- Quick screen switcher (non-production mode only) -->
+    <aside class="prototype-bar" id="quick-nav-bar" aria-label="Screen navigation" hidden>
+      <div class="prototype-brand">
+        <span class="prototype-dot" aria-hidden="true"></span>
+        <span>CAR TOWING APP</span>
+      </div>
+      <div class="prototype-pills" role="group" aria-label="Jump to screen">
+        <button type="button" class="proto-pill is-active" data-goto="login">Login</button>
+        <button type="button" class="proto-pill" data-goto="register">Cust Reg</button>
+        <button type="button" class="proto-pill" data-goto="home">Cust Home</button>
+        <button type="button" class="proto-pill" data-goto="driver-register">Driver Reg</button>
+        <button type="button" class="proto-pill" data-goto="driver-home">Driver Home</button>
+        <button type="button" class="proto-pill" data-goto="admin-login">Admin Login</button>
+        <button type="button" class="proto-pill" data-goto="admin-dashboard">Admin Panel</button>
+      </div>
+    </aside>
+
+    <!-- Mobile App Device Frame (Customer & Driver) -->
+    <div class="phone-frame" id="phone-frame">
+      <!-- Simulated Mobile Status Bar -->
+      <div class="device-statusbar" aria-hidden="true">
+        <span class="status-time">12:30</span>
+        <div class="status-notch"></div>
+        <div class="status-icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor">
+            <rect x="0" y="7" width="3" height="5" rx="1"/>
+            <rect x="4" y="5" width="3" height="7" rx="1"/>
+            <rect x="8" y="2.5" width="3" height="9.5" rx="1"/>
+            <rect x="12" y="0" width="3" height="12" rx="1"/>
+          </svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <path d="M1.5 4.2a9 9 0 0 1 12 0"/>
+            <path d="M4 6.8a5.5 5.5 0 0 1 7 0"/>
+            <circle cx="7.5" cy="9.8" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="22" height="12" viewBox="0 0 22 12" fill="none">
+            <rect x="0.75" y="1" width="18" height="10" rx="2.5" stroke="currentColor" stroke-width="1.3"/>
+            <rect x="2.5" y="2.75" width="13.5" height="6.5" rx="1.2" fill="currentColor"/>
+            <path d="M20 4.2v3.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Screen Viewport -->
+      <main class="app-viewport" id="app-viewport">
+        <!-- =========================================================
+             SCREEN 0A: LOGIN SCREEN
+             ========================================================= -->
+        <section id="screen-login" class="app-screen is-active" aria-labelledby="login-heading">
+          <header class="auth-hero">
+            <div class="auth-brand-center">
+              <div class="app-logo is-large" aria-hidden="true">
+                <svg viewBox="0 0 40 40" width="34" height="34" fill="none">
+                  <path d="M4 26h28l3-5h-7V11H14l-5 7H4v8Z" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M18 11l11-5-3 9" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M29 6v7" stroke="#FF8533" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M27.5 14.5a2 2 0 1 0 3 0" stroke="#FF6B1A" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="11" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                  <circle cx="27" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                </svg>
+              </div>
+              <span class="brand-name">CAR TOWING APP</span>
+              <span class="brand-tag">Your Roadside Rescue Partner</span>
+            </div>
+            <h1 id="login-heading" class="auth-title" tabindex="-1">Sign In to Continue</h1>
+            <p class="auth-subtitle">Access 24/7 roadside assistance and manage your bookings.</p>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card" id="login-mode-notice" role="note" hidden>
+              <span class="demo-notice-badge" id="login-mode-badge">SECURE ACCESS</span>
+              <p id="login-mode-desc">Sign in with your registered account credentials.</p>
+            </div>
+
+            <!-- Role Switcher (Customer vs Driver / Towing Partner vs Admin) -->
+            <div class="role-switcher is-three-col" role="group" aria-label="Select account role">
+              <button type="button" class="role-tab is-active" data-login-role="customer" aria-pressed="true">Customer</button>
+              <button type="button" class="role-tab" data-login-role="driver" aria-pressed="false">Driver</button>
+              <button type="button" class="role-tab" data-login-role="admin" aria-pressed="false">Admin</button>
+            </div>
+
+            <form id="login-form" class="booking-form" novalidate>
+              <div class="form-card">
+                <div class="form-group" id="login-mobile-group">
+                  <label for="login-mobile">Mobile Number <span class="req" aria-hidden="true">*</span></label>
+                  <span id="login-mobile-hint" class="field-hint">Enter your 10-digit mobile number</span>
+                  <div class="input-with-icon">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92Z"/>
+                    </svg>
+                    <input
+                      type="tel"
+                      id="login-mobile"
+                      name="mobile"
+                      inputmode="tel"
+                      autocomplete="tel"
+                      placeholder="e.g. 5552348910"
+                      aria-describedby="login-mobile-hint"
+                      data-error="login-mobile-error"
+                      required
+                    >
+                  </div>
+                  <div id="login-mobile-error" class="error-msg">Please enter a valid mobile number (at least 7 digits).</div>
+                </div>
+
+                <div class="form-group" id="login-email-group" hidden>
+                  <label for="login-email">Email Address <span class="req" aria-hidden="true">*</span></label>
+                  <span id="login-email-hint" class="field-hint">Enter your registered email address</span>
+                  <div class="input-with-icon">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="5" width="18" height="14" rx="2"/>
+                      <path d="m3 7 9 6 9-6"/>
+                    </svg>
+                    <input
+                      type="email"
+                      id="login-email"
+                      name="email"
+                      inputmode="email"
+                      autocomplete="email"
+                      placeholder="e.g. alex@example.com"
+                      aria-describedby="login-email-hint"
+                      data-error="login-email-error"
+                    >
+                  </div>
+                  <div id="login-email-error" class="error-msg">Please enter a valid email address.</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="login-password">Password <span class="req" aria-hidden="true">*</span></label>
+                  <span id="login-password-hint" class="field-hint">Minimum 6 characters</span>
+                  <div class="input-with-icon has-trailing-btn">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="11" width="18" height="11" rx="2"/>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                    <input
+                      type="password"
+                      id="login-password"
+                      name="password"
+                      autocomplete="current-password"
+                      minlength="6"
+                      placeholder="Enter your password"
+                      aria-describedby="login-password-hint"
+                      data-error="login-password-error"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      data-toggle-password="login-password"
+                      aria-pressed="false"
+                      aria-label="Show password"
+                    >
+                      <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                      <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.3 18.3 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <path d="M1 1l22 22"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div id="login-password-error" class="error-msg">Password must be at least 6 characters.</div>
+                </div>
+
+                <div class="auth-utility-row">
+                  <button type="button" class="chip-btn" id="btn-fill-demo-login" hidden>Quick Fill Credentials</button>
+                  <button type="button" class="text-link-btn" id="btn-forgot-password">Forgot Password?</button>
+                </div>
+
+                <div id="login-form-error" class="form-alert-error" role="alert" hidden></div>
+              </div>
+
+              <button type="submit" class="btn-primary-cta">
+                <span>Login</span>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"/>
+                </svg>
+              </button>
+            </form>
+
+            <div id="login-resend-panel" class="resend-confirm-card" role="region" aria-label="Email confirmation" hidden>
+              <span class="demo-notice-badge">EMAIL CONFIRMATION REQUIRED</span>
+              <p id="login-resend-desc">Confirm your email address using the link sent to your inbox before signing in. Didn&rsquo;t receive the email?</p>
+              <div id="login-resend-status" class="form-alert-success" role="status" aria-live="polite" hidden></div>
+              <button type="button" class="btn-outline-navy" id="btn-resend-confirmation">Resend Confirmation Email</button>
+            </div>
+
+            <div class="auth-switch-card">
+              <span id="login-switch-prompt">New to CAR TOWING APP?</span>
+              <button type="button" class="btn-outline-navy" id="btn-go-register" data-nav="register">Create New Account</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 0D: ADMIN LOGIN SCREEN
+             ========================================================= -->
+        <section id="screen-admin-login" class="app-screen" aria-labelledby="admin-login-heading" hidden inert>
+          <header class="auth-hero">
+            <div class="auth-brand-center">
+              <div class="app-logo is-large" aria-hidden="true">
+                <svg viewBox="0 0 40 40" width="34" height="34" fill="none">
+                  <path d="M4 26h28l3-5h-7V11H14l-5 7H4v8Z" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M18 11l11-5-3 9" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M29 6v7" stroke="#FF8533" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M27.5 14.5a2 2 0 1 0 3 0" stroke="#FF6B1A" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="11" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                  <circle cx="27" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                </svg>
+              </div>
+              <span class="brand-name">CAR TOWING APP</span>
+              <span class="brand-tag">Your Roadside Rescue Partner</span>
+            </div>
+            <h1 id="admin-login-heading" class="auth-title" tabindex="-1">Admin Portal Sign In</h1>
+            <p class="auth-subtitle">Operations and dispatch management console.</p>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card" id="admin-login-notice" role="note" hidden>
+              <span class="demo-notice-badge" id="admin-login-mode-badge">ADMIN ACCESS</span>
+              <p id="admin-login-mode-desc">Authorized administrator sign-in required.</p>
+            </div>
+
+            <div class="role-switcher is-three-col" role="group" aria-label="Switch login role">
+              <button type="button" class="role-tab" data-login-role="customer" aria-pressed="false">Customer</button>
+              <button type="button" class="role-tab" data-login-role="driver" aria-pressed="false">Driver</button>
+              <button type="button" class="role-tab is-active" data-login-role="admin" aria-pressed="true">Admin</button>
+            </div>
+
+            <form id="admin-login-form" class="booking-form" novalidate>
+              <div class="form-card">
+                <div class="form-group">
+                  <label for="admin-login-email">Admin Email <span class="req" aria-hidden="true">*</span></label>
+                  <span id="admin-email-hint" class="field-hint">Enter your administrator email address</span>
+                  <div class="input-with-icon">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="5" width="18" height="14" rx="2"/>
+                      <path d="m3 7 9 6 9-6"/>
+                    </svg>
+                    <input
+                      type="email"
+                      id="admin-login-email"
+                      name="adminEmail"
+                      inputmode="email"
+                      autocomplete="username"
+                      placeholder="e.g. admin@example.com"
+                      aria-describedby="admin-email-hint"
+                      data-error="admin-email-error"
+                      required
+                    >
+                  </div>
+                  <div id="admin-email-error" class="error-msg">Please enter a valid admin email address.</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="admin-login-password">Password <span class="req" aria-hidden="true">*</span></label>
+                  <span id="admin-pass-hint" class="field-hint">Minimum 6 characters</span>
+                  <div class="input-with-icon has-trailing-btn">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="11" width="18" height="11" rx="2"/>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                    <input
+                      type="password"
+                      id="admin-login-password"
+                      name="adminPassword"
+                      autocomplete="current-password"
+                      minlength="6"
+                      placeholder="Enter administrator password"
+                      aria-describedby="admin-pass-hint"
+                      data-error="admin-password-error"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      data-toggle-password="admin-login-password"
+                      aria-pressed="false"
+                      aria-label="Show admin password"
+                    >
+                      <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                      <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.3 18.3 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <path d="M1 1l22 22"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div id="admin-password-error" class="error-msg">Password must be at least 6 characters.</div>
+                </div>
+
+                <div class="auth-utility-row" id="admin-demo-utility" hidden>
+                  <button type="button" class="chip-btn" id="btn-fill-demo-admin" hidden>Quick Fill Credentials</button>
+                </div>
+
+                <div id="admin-login-form-error" class="form-alert-error" role="alert" hidden></div>
+              </div>
+
+              <button type="submit" class="btn-primary-cta">
+                <span>Login to Admin Dashboard</span>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"/>
+                </svg>
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 0B: REGISTRATION SCREEN
+             ========================================================= -->
+        <section id="screen-register" class="app-screen" aria-labelledby="register-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-nav="login" aria-label="Back to Login">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="register-heading" tabindex="-1">Create Account</h1>
+              <p class="header-sub" id="register-subtitle">Create your customer account</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card" id="register-mode-notice" role="note" hidden>
+              <span class="demo-notice-badge" id="register-mode-badge">ACCOUNT REGISTRATION</span>
+              <p id="register-mode-desc">Sign up to request 24/7 roadside assistance and track bookings.</p>
+            </div>
+
+            <form id="register-form" class="booking-form" novalidate>
+              <div class="form-card">
+                <div class="form-group">
+                  <label for="reg-name">Full Name <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="12" cy="8" r="4"/>
+                      <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+                    </svg>
+                    <input
+                      type="text"
+                      id="reg-name"
+                      name="fullName"
+                      autocomplete="name"
+                      minlength="2"
+                      placeholder="e.g. Alex Morgan"
+                      data-error="reg-name-error"
+                      required
+                    >
+                  </div>
+                  <div id="reg-name-error" class="error-msg">Please enter your full name (at least 2 characters).</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="reg-mobile">Mobile Number <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92Z"/>
+                    </svg>
+                    <input
+                      type="tel"
+                      id="reg-mobile"
+                      name="mobile"
+                      inputmode="tel"
+                      autocomplete="tel"
+                      placeholder="e.g. 5559876543"
+                      data-error="reg-mobile-error"
+                      required
+                    >
+                  </div>
+                  <div id="reg-mobile-error" class="error-msg">Please enter a valid mobile number (at least 7 digits).</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="reg-email">Email Address <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="5" width="18" height="14" rx="2"/>
+                      <path d="m3 7 9 6 9-6"/>
+                    </svg>
+                    <input
+                      type="email"
+                      id="reg-email"
+                      name="email"
+                      inputmode="email"
+                      autocomplete="email"
+                      placeholder="e.g. alex@example.com"
+                      data-error="reg-email-error"
+                      required
+                    >
+                  </div>
+                  <div id="reg-email-error" class="error-msg">Please enter a valid email address.</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="reg-password">Password <span class="req" aria-hidden="true">*</span></label>
+                  <span id="reg-password-hint" class="field-hint">At least 6 characters</span>
+                  <div class="input-with-icon has-trailing-btn">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="11" width="18" height="11" rx="2"/>
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                    </svg>
+                    <input
+                      type="password"
+                      id="reg-password"
+                      name="password"
+                      autocomplete="new-password"
+                      minlength="6"
+                      placeholder="Create a password"
+                      aria-describedby="reg-password-hint"
+                      data-error="reg-password-error"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      data-toggle-password="reg-password"
+                      aria-pressed="false"
+                      aria-label="Show password"
+                    >
+                      <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                      <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.3 18.3 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <path d="M1 1l22 22"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div id="reg-password-error" class="error-msg">Password must be at least 6 characters.</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="reg-confirm-password">Confirm Password <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon has-trailing-btn">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>
+                      <path d="m9 12 2 2 4-4"/>
+                    </svg>
+                    <input
+                      type="password"
+                      id="reg-confirm-password"
+                      name="confirmPassword"
+                      autocomplete="new-password"
+                      minlength="6"
+                      placeholder="Re-enter your password"
+                      data-error="reg-confirm-error"
+                      required
+                    >
+                    <button
+                      type="button"
+                      class="password-toggle-btn"
+                      data-toggle-password="reg-confirm-password"
+                      aria-pressed="false"
+                      aria-label="Show confirm password"
+                    >
+                      <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                      <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.3 18.3 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <path d="M1 1l22 22"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div id="reg-confirm-error" class="error-msg">Passwords do not match.</div>
+                </div>
+              </div>
+
+              <div id="register-form-error" class="form-alert-error" role="alert" hidden></div>
+
+              <button type="submit" class="btn-primary-cta" id="btn-register-submit">
+                <span>Register</span>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"/>
+                </svg>
+              </button>
+            </form>
+
+            <div class="auth-switch-card">
+              <span id="register-switch-prompt">Already have an account?</span>
+              <button type="button" class="btn-outline-navy" data-nav="login">Back to Login</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 0C: DRIVER / TOWING PARTNER REGISTRATION SCREEN
+             ========================================================= -->
+        <section id="screen-driver-register" class="app-screen" aria-labelledby="driver-reg-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-nav="login" aria-label="Back to Login">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="driver-reg-heading" tabindex="-1">Driver Registration</h1>
+              <p class="header-sub">Join CAR TOWING APP as a verified partner</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card" id="drv-reg-notice" role="note" hidden>
+              <span class="demo-notice-badge">PARTNER REGISTRATION</span>
+              <p>Submit your driver and vehicle details for dispatch approval.</p>
+            </div>
+
+            <form id="driver-register-form" class="booking-form" novalidate>
+              <!-- Profile Photo -->
+              <div class="form-card">
+                <div class="photo-upload-row">
+                  <div class="photo-preview-box" id="drv-photo-preview" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="8" r="4"/>
+                      <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+                    </svg>
+                  </div>
+                  <div class="photo-upload-meta">
+                    <strong>Profile Photo</strong>
+                    <span id="drv-photo-filename">No photo selected</span>
+                    <div class="photo-upload-actions">
+                      <label for="drv-reg-photo" class="chip-btn chip-upload-label">Choose Photo</label>
+                      <input type="file" id="drv-reg-photo" name="profilePhoto" accept="image/*" class="visually-hidden">
+                      <button type="button" class="chip-btn" id="btn-sample-driver-photo" hidden>Use Default Avatar</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Personal & Location Details -->
+              <div class="form-card">
+                <div class="form-group">
+                  <label for="drv-reg-name">Full Name <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon is-compact">
+                    <input type="text" id="drv-reg-name" name="fullName" minlength="2" placeholder="e.g. Marcus Reed" autocomplete="name" data-error="drv-reg-name-error" required>
+                  </div>
+                  <div id="drv-reg-name-error" class="error-msg">Please enter your full name (at least 2 characters).</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="drv-reg-mobile">Mobile Number <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon is-compact">
+                    <input type="tel" id="drv-reg-mobile" name="mobile" inputmode="tel" placeholder="e.g. 5558891200" autocomplete="tel" data-error="drv-reg-mobile-error" required>
+                  </div>
+                  <div id="drv-reg-mobile-error" class="error-msg">Please enter a valid mobile number (at least 7 digits).</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="drv-reg-email">Email <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon is-compact">
+                    <input type="email" id="drv-reg-email" name="email" inputmode="email" placeholder="e.g. marcus.partner@example.com" autocomplete="email" data-error="drv-reg-email-error" required>
+                  </div>
+                  <div id="drv-reg-email-error" class="error-msg">Please enter a valid email address.</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="drv-reg-city">City <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon is-compact">
+                    <input type="text" id="drv-reg-city" name="city" minlength="2" placeholder="e.g. Austin, TX" autocomplete="address-level2" data-error="drv-reg-city-error" required>
+                  </div>
+                  <div id="drv-reg-city-error" class="error-msg">Please enter your operating city.</div>
+                </div>
+              </div>
+
+              <!-- Vehicle & Account Details -->
+              <div class="form-card">
+                <div class="form-group">
+                  <label for="drv-reg-vehicle-type">Vehicle Type <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon is-compact">
+                    <select id="drv-reg-vehicle-type" name="vehicleType" data-error="drv-reg-vehicle-type-error" required>
+                      <option value="">Select vehicle type</option>
+                      <option value="Flatbed Tow Truck">Flatbed Tow Truck</option>
+                      <option value="Wheel-Lift Tow Truck">Wheel-Lift Tow Truck</option>
+                      <option value="Heavy Winch Recovery">Heavy Winch Recovery</option>
+                      <option value="Roadside Service Van">Roadside Service Van</option>
+                    </select>
+                  </div>
+                  <div id="drv-reg-vehicle-type-error" class="error-msg">Please select your towing vehicle type.</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="drv-reg-plate">Vehicle Registration Number <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon is-compact">
+                    <input type="text" id="drv-reg-plate" name="vehiclePlate" minlength="4" placeholder="e.g. TX-TOW-4092" data-error="drv-reg-plate-error" required>
+                  </div>
+                  <div id="drv-reg-plate-error" class="error-msg">Please enter a valid registration number (at least 4 characters).</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="drv-reg-capacity">Vehicle Capacity <span class="req" aria-hidden="true">*</span></label>
+                  <div class="input-with-icon is-compact">
+                    <select id="drv-reg-capacity" name="vehicleCapacity" data-error="drv-reg-capacity-error" required>
+                      <option value="">Select towing capacity</option>
+                      <option value="Up to 2.5 Tons (Sedan / Hatchback)">Up to 2.5 Tons (Sedan / Hatchback)</option>
+                      <option value="Up to 4.5 Tons (SUV / Pickup)">Up to 4.5 Tons (SUV / Pickup)</option>
+                      <option value="Up to 8.0 Tons (Heavy Recovery)">Up to 8.0 Tons (Heavy Recovery)</option>
+                    </select>
+                  </div>
+                  <div id="drv-reg-capacity-error" class="error-msg">Please select your vehicle capacity.</div>
+                </div>
+
+                <div class="form-group" id="drv-reg-password-group">
+                  <label for="drv-reg-password">Password <span class="req" aria-hidden="true">*</span></label>
+                  <span id="drv-reg-pass-hint" class="field-hint">Minimum 6 characters</span>
+                  <div class="input-with-icon has-trailing-btn is-compact">
+                    <input type="password" id="drv-reg-password" name="password" minlength="6" autocomplete="new-password" placeholder="Create partner password" aria-describedby="drv-reg-pass-hint" data-error="drv-reg-password-error" required>
+                    <button type="button" class="password-toggle-btn" data-toggle-password="drv-reg-password" aria-pressed="false" aria-label="Show password">
+                      <svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/>
+                        <circle cx="12" cy="12" r="3"/>
+                      </svg>
+                      <svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                        <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.3 18.3 0 0 1 5.06-5.94"/>
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/>
+                        <path d="M1 1l22 22"/>
+                      </svg>
+                    </button>
+                  </div>
+                  <div id="drv-reg-password-error" class="error-msg">Password must be at least 6 characters.</div>
+                </div>
+                <div id="driver-reg-form-error" class="form-alert-error" role="alert" hidden></div>
+              </div>
+
+              <button type="submit" class="btn-primary-cta" id="btn-driver-reg-submit">
+                <span>Submit Registration</span>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"/>
+                </svg>
+              </button>
+            </form>
+
+            <div class="auth-switch-card">
+              <span>Already registered as a partner?</span>
+              <button type="button" class="btn-outline-navy" data-nav="login">Back to Login</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 1: HOME SCREEN (CUSTOMER)
+             ========================================================= -->
+        <section id="screen-home" class="app-screen" aria-labelledby="home-heading" hidden inert>
+          <header class="home-hero">
+            <div class="brand-row">
+              <div class="app-logo" aria-hidden="true">
+                <!-- Custom Tow Truck Emblem SVG -->
+                <svg viewBox="0 0 40 40" width="28" height="28" fill="none">
+                  <path d="M4 26h28l3-5h-7V11H14l-5 7H4v8Z" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M18 11l11-5-3 9" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M29 6v7" stroke="#FF8533" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M27.5 14.5a2 2 0 1 0 3 0" stroke="#FF6B1A" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="11" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                  <circle cx="27" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                </svg>
+              </div>
+              <div class="brand-text">
+                <span class="brand-name">CAR TOWING APP</span>
+                <span class="brand-tag">24/7 Roadside &amp; Recovery</span>
+              </div>
+              <button type="button" class="icon-pill-btn" data-nav="profile" aria-label="Open customer profile">
+                <span class="avatar-mini" id="home-avatar-initials" aria-hidden="true">AM</span>
+              </button>
+            </div>
+
+            <div class="welcome-block">
+              <p class="welcome-kicker" id="home-welcome-name">Welcome back, Alex</p>
+              <h1 id="home-heading" class="hero-title" tabindex="-1">Need fast roadside help?</h1>
+              <p class="hero-subtitle">Trusted flatbed towing and roadside assistance across the city, day or night.</p>
+            </div>
+
+            <div class="hero-actions">
+              <button type="button" class="btn-emergency" id="btn-emergency-tow">
+                <span class="btn-emergency-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v4M4.9 4.9l2.8 2.8M19.1 4.9l-2.8 2.8M4 13h16l-1.5 6h-13L4 13Z"/>
+                    <path d="M8 13a4 4 0 0 1 8 0"/>
+                    <path d="M9 21h6"/>
+                  </svg>
+                </span>
+                <span class="btn-emergency-copy">
+                  <strong>Emergency Car Towing</strong>
+                  <small>Priority dispatch &bull; ~15 min arrival</small>
+                </span>
+                <svg class="btn-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"/>
+                </svg>
+              </button>
+
+              <button type="button" class="btn-book-secondary" id="btn-book-towing" data-nav="booking">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="17" rx="3"/>
+                  <path d="M8 2v4M16 2v4M3 10h18M9 15h6"/>
+                </svg>
+                <span>Book Towing</span>
+              </button>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <!-- Available Services Preview -->
+            <section class="section-block" aria-labelledby="home-services-title">
+              <div class="section-head">
+                <h2 id="home-services-title">Available Services</h2>
+                <button type="button" class="text-link-btn" data-nav="services">See all</button>
+              </div>
+              <div class="home-services-grid" id="home-services-grid">
+                <button type="button" class="mini-service-card" data-book-service="Car Towing">
+                  <span class="service-icon-box" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2 16h16l2-4h-4V7H8L5 11H2v5Z"/>
+                      <path d="M14 7l5-3-1.5 5"/>
+                      <circle cx="6.5" cy="17.5" r="2"/>
+                      <circle cx="15.5" cy="17.5" r="2"/>
+                    </svg>
+                  </span>
+                  <span class="mini-service-title">Car Towing</span>
+                  <span class="mini-service-meta">Flatbed &amp; Hook</span>
+                </button>
+
+                <button type="button" class="mini-service-card" data-book-service="Accident Recovery">
+                  <span class="service-icon-box" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3l8 4v5c0 4.5-3.4 8.4-8 9.5C7.4 20.4 4 16.5 4 12V7l8-4Z"/>
+                      <path d="M12 8v4M12 15.5h.01"/>
+                    </svg>
+                  </span>
+                  <span class="mini-service-title">Accident Recovery</span>
+                  <span class="mini-service-meta">Safe Winch Care</span>
+                </button>
+
+                <button type="button" class="mini-service-card" data-book-service="Battery Jump Start">
+                  <span class="service-icon-box" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="7" width="18" height="13" rx="2.5"/>
+                      <path d="M7 7V5M17 7V5M13 10l-3 4h4l-3 4"/>
+                    </svg>
+                  </span>
+                  <span class="mini-service-title">Battery Jump Start</span>
+                  <span class="mini-service-meta">12V / 24V Boost</span>
+                </button>
+
+                <button type="button" class="mini-service-card" data-book-service="Flat Tyre Assistance">
+                  <span class="service-icon-box" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="8.5"/>
+                      <circle cx="12" cy="12" r="3.2"/>
+                      <path d="M12 3.5v5.3M12 15.2v5.3M3.5 12h5.3M15.2 12h5.3"/>
+                    </svg>
+                  </span>
+                  <span class="mini-service-title">Flat Tyre Help</span>
+                  <span class="mini-service-meta">Spare &amp; Air Fill</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- Recent Bookings -->
+            <section class="section-block" aria-labelledby="home-recent-title">
+              <div class="section-head">
+                <h2 id="home-recent-title">Recent Bookings</h2>
+                <button type="button" class="text-link-btn" data-nav="status">Track active</button>
+              </div>
+              <div class="recent-bookings-list" id="home-recent-list">
+                <!-- Populated by app.js -->
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 2: SERVICES SCREEN
+             ========================================================= -->
+        <section id="screen-services" class="app-screen" aria-labelledby="services-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="services-heading" tabindex="-1">Our Services</h1>
+              <p class="header-sub">Select a service to start your booking</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="services-banner">
+              <div>
+                <span class="banner-badge">24/7 ROADSIDE ASSISTANCE</span>
+                <p>Select a service below to request immediate roadside support.</p>
+              </div>
+            </div>
+
+            <ul class="services-card-list" id="services-card-list">
+              <li>
+                <article class="service-card">
+                  <div class="service-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2 16h16l2-4h-4V7H8L5 11H2v5Z"/>
+                      <path d="M14 7l5-3-1.5 5"/>
+                      <circle cx="6.5" cy="17.5" r="2"/>
+                      <circle cx="15.5" cy="17.5" r="2"/>
+                    </svg>
+                  </div>
+                  <div class="service-card-content">
+                    <div class="service-card-top">
+                      <h2>Car Towing</h2>
+                      <span class="eta-chip">15–20 min</span>
+                    </div>
+                    <p>Safe flatbed and wheel-lift towing for sedans, SUVs, and luxury cars.</p>
+                    <div class="service-card-footer">
+                      <span class="service-highlight">Zero-scratch loading</span>
+                      <button type="button" class="btn-card-book" data-book-service="Car Towing">Book Now</button>
+                    </div>
+                  </div>
+                </article>
+              </li>
+
+              <li>
+                <article class="service-card">
+                  <div class="service-card-icon is-alert" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 3l8 4v5c0 4.5-3.4 8.4-8 9.5C7.4 20.4 4 16.5 4 12V7l8-4Z"/>
+                      <path d="M12 8v4M12 15.5h.01"/>
+                    </svg>
+                  </div>
+                  <div class="service-card-content">
+                    <div class="service-card-top">
+                      <h2>Accident Recovery</h2>
+                      <span class="eta-chip">Priority</span>
+                    </div>
+                    <p>Specialized heavy-winch extraction and collision scene vehicle transport.</p>
+                    <div class="service-card-footer">
+                      <span class="service-highlight">Collision certified</span>
+                      <button type="button" class="btn-card-book" data-book-service="Accident Recovery">Book Now</button>
+                    </div>
+                  </div>
+                </article>
+              </li>
+
+              <li>
+                <article class="service-card">
+                  <div class="service-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>
+                    </svg>
+                  </div>
+                  <div class="service-card-content">
+                    <div class="service-card-top">
+                      <h2>Breakdown Assistance</h2>
+                      <span class="eta-chip">20–25 min</span>
+                    </div>
+                    <p>On-spot roadside diagnostics, mechanical fixes, or tow to your nearest workshop.</p>
+                    <div class="service-card-footer">
+                      <span class="service-highlight">Certified mechanics</span>
+                      <button type="button" class="btn-card-book" data-book-service="Breakdown Assistance">Book Now</button>
+                    </div>
+                  </div>
+                </article>
+              </li>
+
+              <li>
+                <article class="service-card">
+                  <div class="service-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="7" width="18" height="13" rx="2.5"/>
+                      <path d="M7 7V5M17 7V5M13 10l-3 4h4l-3 4"/>
+                    </svg>
+                  </div>
+                  <div class="service-card-content">
+                    <div class="service-card-top">
+                      <h2>Battery Jump Start</h2>
+                      <span class="eta-chip">15 min</span>
+                    </div>
+                    <p>Surge-protected jump start service for dead batteries at home or roadside.</p>
+                    <div class="service-card-footer">
+                      <span class="service-highlight">12V &amp; Hybrid safe</span>
+                      <button type="button" class="btn-card-book" data-book-service="Battery Jump Start">Book Now</button>
+                    </div>
+                  </div>
+                </article>
+              </li>
+
+              <li>
+                <article class="service-card">
+                  <div class="service-card-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="8.5"/>
+                      <circle cx="12" cy="12" r="3.2"/>
+                      <path d="M12 3.5v5.3M12 15.2v5.3M3.5 12h5.3M15.2 12h5.3"/>
+                    </svg>
+                  </div>
+                  <div class="service-card-content">
+                    <div class="service-card-top">
+                      <h2>Flat Tyre Assistance</h2>
+                      <span class="eta-chip">15–20 min</span>
+                    </div>
+                    <p>Quick spare tyre swap, lug-nut removal, or mobile puncture inflation.</p>
+                    <div class="service-card-footer">
+                      <span class="service-highlight">Tools included</span>
+                      <button type="button" class="btn-card-book" data-book-service="Flat Tyre Assistance">Book Now</button>
+                    </div>
+                  </div>
+                </article>
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 3: BOOKING SCREEN
+             ========================================================= -->
+        <section id="screen-booking" class="app-screen" aria-labelledby="booking-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="booking-heading" tabindex="-1">Book Towing</h1>
+              <p class="header-sub">Enter trip and vehicle details</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="selected-service-banner" id="booking-selected-banner" aria-live="polite">
+              <span class="selected-service-label">Selected Service</span>
+              <strong id="booking-selected-name">Car Towing</strong>
+            </div>
+
+            <form id="booking-form" class="booking-form" novalidate>
+              <div class="booking-location-split">
+                <div class="form-card booking-location-fields">
+                  <div class="form-group">
+                    <label for="pickup-input">Pickup Location <span class="req" aria-hidden="true">*</span></label>
+                    <span id="pickup-hint" class="field-hint">Mumbai City or Navi Mumbai street, highway exit, or landmark</span>
+                    <div class="location-input-row">
+                      <div class="input-with-icon">
+                        <span class="input-dot is-pickup" aria-hidden="true"></span>
+                        <input
+                          type="text"
+                          id="pickup-input"
+                          name="pickupLocation"
+                          placeholder="e.g. Marine Drive, Mumbai or Vashi, Navi Mumbai"
+                          autocomplete="street-address"
+                          minlength="3"
+                          aria-describedby="pickup-hint pickup-coord-pill"
+                          data-error="pickup-error"
+                          required
+                        >
+                      </div>
+                      <button type="button" class="btn-locate-pin" id="btn-locate-pickup">Locate</button>
+                    </div>
+                    <div id="pickup-coord-pill" class="coord-status-pill">Not pinned yet — locate an address in Mumbai City or Navi Mumbai</div>
+                    <div id="pickup-error" class="error-msg">Please enter a pickup location (at least 3 characters).</div>
+                    <div class="pickup-gps-action-row">
+                      <button type="button" class="btn-gps-pickup" id="btn-use-current-location">Use My Current Location</button>
+                    </div>
+                    <div class="quick-chips" aria-label="Quick pickup suggestions">
+                      <button type="button" class="chip-btn" data-fill-target="pickup-input" data-fill-value="Marine Drive, Mumbai">Marine Drive, Mumbai</button>
+                      <button type="button" class="chip-btn" data-fill-target="pickup-input" data-fill-value="Vashi Sector 17, Navi Mumbai">Vashi, Navi Mumbai</button>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="drop-input">Drop Location <span class="req" aria-hidden="true">*</span></label>
+                    <span id="drop-hint" class="field-hint">Service center, garage, or any destination city</span>
+                    <div class="location-input-row">
+                      <div class="input-with-icon">
+                        <span class="input-dot is-drop" aria-hidden="true"></span>
+                        <input
+                          type="text"
+                          id="drop-input"
+                          name="dropLocation"
+                          placeholder="e.g. Dadar TT, Mumbai or Pune Station, Pune"
+                          autocomplete="street-address"
+                          minlength="3"
+                          aria-describedby="drop-hint drop-coord-pill"
+                          data-error="drop-error"
+                          required
+                        >
+                      </div>
+                      <button type="button" class="btn-locate-pin" id="btn-locate-drop">Locate</button>
+                    </div>
+                    <div id="drop-coord-pill" class="coord-status-pill">Not pinned yet — click Locate or tap map (any destination allowed)</div>
+                    <div id="drop-error" class="error-msg">Please enter a drop location (at least 3 characters).</div>
+                    <div class="quick-chips" aria-label="Quick drop suggestions">
+                      <button type="button" class="chip-btn" data-fill-target="drop-input" data-fill-value="Dadar TT, Mumbai">Dadar TT, Mumbai</button>
+                      <button type="button" class="chip-btn" data-fill-target="drop-input" data-fill-value="Pune Station, Pune">Pune (Outstation Drop)</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="booking-map-card" aria-label="Interactive trip map">
+                  <div class="booking-map-toolbar">
+                    <div class="map-target-toggle" role="group" aria-label="Choose marker to place on map tap">
+                      <button type="button" class="map-target-btn is-active" id="btn-map-target-pickup" aria-pressed="true">
+                        <span class="pin-legend-dot is-pickup" aria-hidden="true"></span>
+                        <span>Pickup Pin</span>
+                      </button>
+                      <button type="button" class="map-target-btn" id="btn-map-target-drop" aria-pressed="false">
+                        <span class="pin-legend-dot is-drop" aria-hidden="true"></span>
+                        <span>Drop Pin</span>
+                      </button>
+                    </div>
+                    <button type="button" class="btn-map-geo" id="btn-map-current-location">My Location</button>
+                  </div>
+
+                  <div class="booking-map-stage">
+                    <div id="booking-map" class="booking-map-canvas" role="region" aria-label="Interactive pickup and drop route map"></div>
+                    <div id="booking-map-fallback" class="booking-map-fallback" role="note" hidden>
+                      <p>Interactive map is currently unavailable. Enter your pickup and drop addresses to continue.</p>
+                    </div>
+                  </div>
+
+                  <div class="service-area-legend" role="note">
+                    <span class="service-area-swatch" aria-hidden="true"></span>
+                    <span><strong>Pickup Area:</strong> Mumbai City &amp; Navi Mumbai only (shaded). Drop can be anywhere.</span>
+                  </div>
+
+                  <p class="booking-map-tip">Tap the map or drag markers to fine-tune pickup (green) and drop (red) points.</p>
+                  <div id="booking-map-status" class="booking-map-status" role="status" aria-live="polite" hidden></div>
+
+                  <div id="booking-route-summary" class="booking-route-summary" hidden>
+                    <div class="route-metric">
+                      <span class="route-metric-label">Route Distance</span>
+                      <strong id="route-distance-value">-</strong>
+                    </div>
+                    <div class="route-metric">
+                      <span class="route-metric-label">Est. Travel Time</span>
+                      <strong id="route-duration-value">-</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-card">
+
+                <div class="form-group">
+                  <label for="vehicle-type-input">Vehicle Type <span class="req" aria-hidden="true">*</span></label>
+                  <span id="vehicle-type-hint" class="field-hint">Select your vehicle body category</span>
+                  <div class="input-with-icon is-compact">
+                    <select
+                      id="vehicle-type-input"
+                      name="vehicleType"
+                      aria-describedby="vehicle-type-hint"
+                      data-error="vehicle-type-error"
+                      required
+                    >
+                      <option value="">Select vehicle type</option>
+                      <option value="Sedan">Sedan</option>
+                      <option value="SUV / Crossover">SUV / Crossover</option>
+                      <option value="Hatchback">Hatchback</option>
+                      <option value="Pickup / Van">Pickup / Van</option>
+                      <option value="Luxury / Sports">Luxury / Sports</option>
+                    </select>
+                  </div>
+                  <div id="vehicle-type-error" class="error-msg">Please select a vehicle type.</div>
+                </div>
+
+                <div class="form-group">
+                  <label for="car-model-input">Car Model <span class="req" aria-hidden="true">*</span></label>
+                  <span id="car-hint" class="field-hint">Make, model, and year if known</span>
+                  <div class="input-with-icon">
+                    <svg class="input-svg-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 17H3v-5l2.5-5h13L21 12v5h-2"/>
+                      <circle cx="7.5" cy="17.5" r="2"/>
+                      <circle cx="16.5" cy="17.5" r="2"/>
+                    </svg>
+                    <input
+                      type="text"
+                      id="car-model-input"
+                      name="carModel"
+                      placeholder="e.g. Toyota Camry 2022"
+                      minlength="2"
+                      aria-describedby="car-hint"
+                      data-error="car-error"
+                      required
+                    >
+                  </div>
+                  <div id="car-error" class="error-msg">Please enter your car model (at least 2 characters).</div>
+                  <div class="quick-chips" aria-label="Quick car model suggestions">
+                    <button type="button" class="chip-btn" data-fill-target="car-model-input" data-fill-value="Toyota Camry 2022">Toyota Camry 2022</button>
+                    <button type="button" class="chip-btn" data-fill-target="car-model-input" data-fill-value="Honda Civic 2021">Honda Civic 2021</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Select Service (dynamically synced with Admin active services) -->
+              <fieldset class="service-fieldset">
+                <legend>Select Service <span class="req" aria-hidden="true">*</span></legend>
+                <div class="service-radio-list" id="booking-service-radio-list">
+                  <label class="service-radio-option">
+                    <input type="radio" name="selectedService" value="Car Towing" checked>
+                    <span class="radio-card-body">
+                      <span class="radio-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 16h16l2-4h-4V7H8L5 11H2v5Z"/>
+                          <circle cx="6.5" cy="17.5" r="2"/>
+                          <circle cx="15.5" cy="17.5" r="2"/>
+                        </svg>
+                      </span>
+                      <span class="radio-text">
+                        <strong>Car Towing</strong>
+                        <small>Flatbed or wheel-lift transport</small>
+                      </span>
+                      <span class="radio-check" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <label class="service-radio-option">
+                    <input type="radio" name="selectedService" value="Accident Recovery">
+                    <span class="radio-card-body">
+                      <span class="radio-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M12 3l8 4v5c0 4.5-3.4 8.4-8 9.5C7.4 20.4 4 16.5 4 12V7l8-4Z"/>
+                          <path d="M12 8v4"/>
+                        </svg>
+                      </span>
+                      <span class="radio-text">
+                        <strong>Accident Recovery</strong>
+                        <small>Priority collision winch care</small>
+                      </span>
+                      <span class="radio-check" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <label class="service-radio-option">
+                    <input type="radio" name="selectedService" value="Breakdown Assistance">
+                    <span class="radio-card-body">
+                      <span class="radio-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>
+                        </svg>
+                      </span>
+                      <span class="radio-text">
+                        <strong>Breakdown Assistance</strong>
+                        <small>Roadside repair or tow support</small>
+                      </span>
+                      <span class="radio-check" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <label class="service-radio-option">
+                    <input type="radio" name="selectedService" value="Battery Jump Start">
+                    <span class="radio-card-body">
+                      <span class="radio-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="3" y="7" width="18" height="13" rx="2.5"/>
+                          <path d="M13 10l-3 4h4l-3 4"/>
+                        </svg>
+                      </span>
+                      <span class="radio-text">
+                        <strong>Battery Jump Start</strong>
+                        <small>Rapid 12V / 24V battery boost</small>
+                      </span>
+                      <span class="radio-check" aria-hidden="true"></span>
+                    </span>
+                  </label>
+
+                  <label class="service-radio-option">
+                    <input type="radio" name="selectedService" value="Flat Tyre Assistance">
+                    <span class="radio-card-body">
+                      <span class="radio-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <circle cx="12" cy="12" r="8.5"/>
+                          <circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </span>
+                      <span class="radio-text">
+                        <strong>Flat Tyre Assistance</strong>
+                        <small>Spare change &amp; tyre inflation</small>
+                      </span>
+                      <span class="radio-check" aria-hidden="true"></span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+
+              <div id="booking-form-error" class="form-alert-error" role="alert" hidden></div>
+
+              <button type="submit" class="btn-primary-cta">
+                <span>Book Now</span>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"/>
+                </svg>
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 4: BOOKING STATUS SCREEN
+             ========================================================= -->
+        <section id="screen-status" class="app-screen" aria-labelledby="status-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="status-heading" tabindex="-1">Booking Status</h1>
+              <p class="header-sub" id="status-booking-id">Booking</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card" id="cust-status-notice" role="note" hidden>
+              <span class="demo-notice-badge" id="cust-status-notice-badge">LIVE STATUS</span>
+              <p id="cust-status-notice-desc">Real-time booking and dispatch updates.</p>
+            </div>
+            <!-- Status Hero Card -->
+            <div class="status-hero-card">
+              <div class="status-pill-row">
+                <span class="live-status-badge" id="status-badge">Driver En Route</span>
+                <span class="eta-text" id="status-eta">ETA 12 mins</span>
+              </div>
+              <h2 class="status-service-title" id="status-service">Car Towing</h2>
+              <p class="status-car-line" id="status-car">Toyota Camry 2022</p>
+
+              <!-- Step Progress Tracker -->
+              <ol class="status-stepper" aria-label="Booking progress" id="status-stepper">
+                <li class="step is-done">
+                  <span class="step-marker" aria-hidden="true"></span>
+                  <span class="step-label">Pending</span>
+                </li>
+                <li class="step is-done">
+                  <span class="step-marker" aria-hidden="true"></span>
+                  <span class="step-label">Accepted</span>
+                </li>
+                <li class="step is-current" aria-current="step">
+                  <span class="step-marker" aria-hidden="true"></span>
+                  <span class="step-label">In Progress</span>
+                </li>
+                <li class="step">
+                  <span class="step-marker" aria-hidden="true"></span>
+                  <span class="step-label">Completed</span>
+                </li>
+              </ol>
+            </div>
+
+            <!-- Pickup & Destination Route Card -->
+            <section class="detail-card" aria-labelledby="route-card-heading">
+              <h2 id="route-card-heading" class="card-section-title">Pickup &amp; Destination</h2>
+              <div class="route-timeline">
+                <div class="route-point">
+                  <span class="route-dot is-pickup" aria-hidden="true"></span>
+                  <div>
+                    <span class="route-label">Pickup Location</span>
+                    <strong class="route-value" id="status-pickup">Oakridge Hwy, Exit 14</strong>
+                  </div>
+                </div>
+                <div class="route-connector" aria-hidden="true"></div>
+                <div class="route-point">
+                  <span class="route-dot is-drop" aria-hidden="true"></span>
+                  <div>
+                    <span class="route-label">Destination</span>
+                    <strong class="route-value" id="status-drop">Metro Auto Care Center</strong>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Live Customer-Driver Trip Map -->
+            <section class="detail-card live-map-card" id="status-live-map-card" aria-labelledby="status-live-map-heading">
+              <div class="live-map-header">
+                <h2 id="status-live-map-heading" class="card-section-title">Live Trip Map</h2>
+                <span class="gps-status-pill is-off" id="status-live-tracking-pill">Awaiting Assignment</span>
+              </div>
+              <div class="booking-map-stage">
+                <div id="status-live-map" class="live-map-canvas" role="region" aria-label="Live driver and trip route map"></div>
+                <div id="status-live-map-fallback" class="booking-map-fallback" role="note" hidden>
+                  <p>Map preview is currently unavailable.</p>
+                </div>
+              </div>
+              <div id="status-live-map-status" class="booking-map-status is-info" role="status" aria-live="polite" hidden></div>
+              <div id="status-live-route-summary" class="booking-route-summary" hidden>
+                <div class="route-metric">
+                  <span class="route-metric-label">Live Distance</span>
+                  <strong id="status-live-distance">-</strong>
+                </div>
+                <div class="route-metric">
+                  <span class="route-metric-label">Est. Arrival</span>
+                  <strong id="status-live-eta">-</strong>
+                </div>
+              </div>
+            </section>
+
+            <!-- Booking Details Card -->
+            <section class="detail-card" aria-labelledby="details-card-heading">
+              <h2 id="details-card-heading" class="card-section-title">Booking Details</h2>
+              <dl class="details-grid">
+                <div class="detail-row">
+                  <dt>Booking ID</dt>
+                  <dd id="detail-id">#CTA-4829</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Service Type</dt>
+                  <dd id="detail-service">Car Towing</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Vehicle Type</dt>
+                  <dd id="detail-vehicle-type">Sedan</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Vehicle Model</dt>
+                  <dd id="detail-car">Toyota Camry 2022</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Assigned Unit</dt>
+                  <dd id="detail-unit">Awaiting Partner Assignment</dd>
+                </div>
+                <div class="detail-row" id="detail-distance-row" hidden>
+                  <dt>Estimated Route</dt>
+                  <dd id="detail-distance">-</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Booked Time</dt>
+                  <dd id="detail-time">Today, 12:18 PM</dd>
+                </div>
+              </dl>
+            </section>
+
+            <!-- Booking Status History Timeline -->
+            <section class="detail-card" id="status-history-card" aria-labelledby="status-history-heading" hidden>
+              <h2 id="status-history-heading" class="card-section-title">Status Timeline</h2>
+              <ul class="status-history-list" id="status-history-list"></ul>
+            </section>
+
+            <button type="button" class="btn-logout" id="btn-customer-cancel-booking" hidden>
+              <span>Cancel Pending Booking</span>
+            </button>
+
+            <div class="status-actions-row">
+              <button type="button" class="btn-outline-navy" data-nav="booking">New Booking</button>
+              <button type="button" class="btn-outline-orange" data-nav="profile">Booking History</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 4B: BOOKING CONFIRMATION SCREEN
+             ========================================================= -->
+        <section id="screen-confirmation" class="app-screen" aria-labelledby="confirm-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="confirm-heading" tabindex="-1">Booking Confirmed</h1>
+              <p class="header-sub">Booking confirmation summary</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="confirm-hero-card">
+              <div class="confirm-check-circle" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 6 9 17l-5-5"/>
+                </svg>
+              </div>
+              <span class="confirm-pill" id="cust-confirm-pill">BOOKING CREATED</span>
+              <h2 class="confirm-title" id="cust-confirm-title">Booking Confirmed</h2>
+              <p class="confirm-id-line">Booking ID: <strong id="confirm-booking-id">-</strong></p>
+            </div>
+
+            <div class="demo-notice-card is-prominent" id="cust-confirm-notice" role="note" hidden>
+              <span class="demo-notice-badge">DISPATCH NOTICE</span>
+              <p>Your roadside assistance request has been submitted and is awaiting a partner nearby.</p>
+            </div>
+
+            <section class="detail-card" aria-labelledby="confirm-summary-heading">
+              <h2 id="confirm-summary-heading" class="card-section-title">Booking Summary</h2>
+              <dl class="details-grid">
+                <div class="detail-row">
+                  <dt>Booking ID</dt>
+                  <dd id="confirm-detail-id">-</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Selected Service</dt>
+                  <dd id="confirm-detail-service">Car Towing</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Pickup Location</dt>
+                  <dd id="confirm-detail-pickup">-</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Drop Location</dt>
+                  <dd id="confirm-detail-drop">-</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Vehicle Type</dt>
+                  <dd id="confirm-detail-vehicle-type">-</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Car Model</dt>
+                  <dd id="confirm-detail-car">-</dd>
+                </div>
+                <div class="detail-row" id="confirm-distance-row" hidden>
+                  <dt>Estimated Route</dt>
+                  <dd id="confirm-detail-distance">-</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Status</dt>
+                  <dd id="confirm-detail-status">Pending</dd>
+                </div>
+              </dl>
+            </section>
+
+            <div class="confirm-actions">
+              <button type="button" class="btn-primary-cta" id="btn-confirm-view-status">
+                <span>View Booking Status</span>
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"/>
+                </svg>
+              </button>
+              <div class="status-actions-row">
+                <button type="button" class="btn-outline-navy" data-nav="profile">Booking History</button>
+                <button type="button" class="btn-outline-orange" data-nav="home">Back to Home</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             SCREEN 5: PROFILE SCREEN
+             ========================================================= -->
+        <section id="screen-profile" class="app-screen" aria-labelledby="profile-heading" hidden inert>
+          <header class="profile-header">
+            <div class="profile-topbar">
+              <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6"/>
+                </svg>
+              </button>
+              <h1 id="profile-heading" class="profile-page-title" tabindex="-1">Profile</h1>
+            </div>
+            <div class="profile-identity-card">
+              <div class="profile-avatar" id="profile-avatar-initials" aria-hidden="true">AM</div>
+              <div class="profile-info">
+                <h2 class="customer-name" id="profile-customer-name">Alex Morgan</h2>
+                <p class="customer-phone">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92Z"/>
+                  </svg>
+                  <span id="profile-customer-phone">+1 (555) 234-8910</span>
+                </p>
+                <p class="customer-email" id="profile-customer-email">alex.morgan@example.com</p>
+                <div class="profile-badges-row">
+                  <span class="member-badge" id="cust-profile-badge">Customer</span>
+                  <button type="button" class="btn-edit-profile" id="btn-edit-profile">Edit Profile</button>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <!-- Booking History -->
+            <section class="section-block" aria-labelledby="history-heading">
+              <div class="section-head">
+                <h2 id="history-heading">Booking History</h2>
+                <span class="count-pill" id="history-count">3 trips</span>
+              </div>
+              <div class="history-list" id="profile-history-list">
+                <!-- Populated by app.js -->
+              </div>
+            </section>
+
+            <!-- Help and Support -->
+            <section class="section-block" aria-labelledby="support-heading">
+              <div class="section-head">
+                <h2 id="support-heading">Help &amp; Support</h2>
+              </div>
+
+              <div class="support-card">
+                <div class="support-top">
+                  <div class="support-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M4 12a8 8 0 0 1 16 0"/>
+                      <path d="M4 13v3a2 2 0 0 0 2 2h1v-5H6a2 2 0 0 0-2 0ZM20 13v3a2 2 0 0 1-2 2h-1v-5h1a2 2 0 0 1 2 0Z"/>
+                      <path d="M18 18v1a3 3 0 0 1-3 3h-3"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3>24/7 Emergency Helpline</h3>
+                    <p>Direct roadside dispatch &amp; customer care</p>
+                  </div>
+                </div>
+                <button type="button" class="btn-support-cta" id="btn-open-support">
+                  View Support &amp; Safety Info
+                </button>
+              </div>
+
+              <div class="faq-list">
+                <details name="support-faq" class="faq-item">
+                  <summary>How fast does a tow truck arrive?</summary>
+                  <p>Most city pickups are reached within 15–25 minutes depending on traffic and vehicle recovery type.</p>
+                </details>
+                <details name="support-faq" class="faq-item">
+                  <summary>Can I change my drop location later?</summary>
+                  <p>Yes, you can coordinate destination updates directly with our dispatch team once assigned.</p>
+                </details>
+              </div>
+            </section>
+
+            <!-- Logout -->
+            <section class="section-block" aria-label="Account session">
+              <button type="button" class="btn-logout" id="btn-logout">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <path d="M16 17l5-5-5-5"/>
+                  <path d="M21 12H9"/>
+                </svg>
+                <span>Logout</span>
+              </button>
+            </section>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             DRIVER SCREEN 1: DRIVER DASHBOARD (HOME)
+             ========================================================= -->
+        <section id="screen-driver-home" class="app-screen" aria-labelledby="driver-home-heading" hidden inert>
+          <header class="home-hero">
+            <div class="brand-row">
+              <div class="app-logo" aria-hidden="true">
+                <svg viewBox="0 0 40 40" width="28" height="28" fill="none">
+                  <path d="M4 26h28l3-5h-7V11H14l-5 7H4v8Z" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+                  <path d="M18 11l11-5-3 9" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M29 6v7" stroke="#FF8533" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M27.5 14.5a2 2 0 1 0 3 0" stroke="#FF6B1A" stroke-width="2" stroke-linecap="round"/>
+                  <circle cx="11" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                  <circle cx="27" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+                </svg>
+              </div>
+              <div class="brand-text">
+                <span class="brand-name">CAR TOWING APP</span>
+                <span class="brand-tag">Towing Partner Dashboard</span>
+              </div>
+              <button type="button" class="icon-pill-btn" data-nav="driver-profile" aria-label="Open driver profile">
+                <span class="avatar-mini" id="drv-home-avatar" aria-hidden="true">MR</span>
+              </button>
+            </div>
+
+            <div class="driver-hero-profile">
+              <div class="driver-hero-meta">
+                <span class="banner-badge" id="drv-home-badge">DRIVER</span>
+                <h1 id="driver-home-heading" class="driver-hero-name" tabindex="-1">Driver</h1>
+                <p class="driver-hero-vehicle" id="drv-home-vehicle">-</p>
+              </div>
+            </div>
+
+            <!-- Online / Offline Toggle Card -->
+            <div class="online-toggle-card">
+              <div class="online-toggle-info">
+                <span class="online-indicator" id="drv-online-dot" aria-hidden="true"></span>
+                <div>
+                  <strong id="drv-online-title">Offline</strong>
+                  <small id="drv-online-sub">Toggle Online to receive booking requests</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked="true"
+                class="toggle-switch is-on"
+                id="btn-driver-online-toggle"
+                aria-label="Toggle Online or Offline status"
+              >
+                <span class="toggle-knob" aria-hidden="true"></span>
+              </button>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <!-- Metrics Grid -->
+            <div class="driver-stats-grid">
+              <div class="stat-card">
+                <span class="stat-label">Today's Bookings</span>
+                <strong class="stat-value" id="drv-stat-today">0</strong>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Completed Bookings</span>
+                <strong class="stat-value" id="drv-stat-completed">0</strong>
+              </div>
+              <div class="stat-card is-accent-card">
+                <div class="stat-card-row">
+                  <div>
+                    <span class="stat-label">Trip Summary</span>
+                    <strong class="stat-value" id="drv-stat-earnings">0 Trips</strong>
+                  </div>
+                  <button type="button" class="btn-card-book" data-nav="driver-earnings">Details</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Approval / Live Sync Notice (shown when pending/rejected/loading in Driver views) -->
+            <div class="demo-notice-card" id="drv-approval-alert" role="status" hidden></div>
+
+            <!-- Driver GPS & Live Location Map -->
+            <section class="detail-card live-map-card" id="driver-map-card" aria-labelledby="driver-map-heading">
+              <div class="live-map-header">
+                <h2 id="driver-map-heading" class="card-section-title">Driver GPS &amp; Service Map</h2>
+                <span class="gps-status-pill is-off" id="driver-gps-badge">GPS Off</span>
+              </div>
+              <div class="booking-map-stage">
+                <div id="driver-map" class="live-map-canvas" role="region" aria-label="Driver live location and dispatch map"></div>
+                <div id="driver-map-fallback" class="booking-map-fallback" role="note" hidden>
+                  <p>Driver map preview is currently unavailable.</p>
+                </div>
+              </div>
+              <div id="driver-gps-status" class="booking-map-status is-info" role="status" aria-live="polite">Go Online to enable live GPS tracking (approved active drivers only).</div>
+              <div id="driver-gps-coords" class="coord-status-pill">No active GPS fix</div>
+            </section>
+
+            <!-- Active Booking Shortcut -->
+            <section class="active-job-banner" id="drv-active-banner" hidden>
+              <div class="active-job-banner-copy">
+                <span class="demo-notice-badge" id="drv-active-banner-badge">ACTIVE JOB</span>
+                <strong id="drv-active-banner-title">Car Towing &bull; #REQ-901</strong>
+                <span id="drv-active-banner-route">Oakridge Hwy &rarr; Metro Auto Care</span>
+              </div>
+              <button type="button" class="btn-primary-cta" data-nav="driver-active">Open Active Job</button>
+            </section>
+
+            <!-- Incoming Booking Requests Preview -->
+            <section class="section-block" aria-labelledby="drv-home-requests-title">
+              <div class="section-head">
+                <h2 id="drv-home-requests-title">Booking Requests</h2>
+                <button type="button" class="text-link-btn" data-nav="driver-requests">See all</button>
+              </div>
+              <div class="driver-requests-list" id="drv-home-requests-list">
+                <!-- Populated by app.js -->
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             DRIVER SCREEN 2: INCOMING BOOKING REQUESTS
+             ========================================================= -->
+        <section id="screen-driver-requests" class="app-screen" aria-labelledby="driver-requests-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="driver-requests-heading" tabindex="-1">Booking Requests</h1>
+              <p class="header-sub" id="drv-requests-subtitle">Pending requests</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card" id="drv-requests-notice" role="note" hidden>
+              <span class="demo-notice-badge" id="drv-requests-badge">DISPATCH QUEUE</span>
+              <p id="drv-requests-desc">Eligible pending requests appear below while you are online.</p>
+            </div>
+
+            <div class="live-toolbar-row" id="drv-live-toolbar" hidden>
+              <span class="live-status-text" id="drv-live-status-text">Ready</span>
+              <button type="button" class="chip-btn" id="btn-drv-refresh">Refresh Requests</button>
+            </div>
+
+            <div class="driver-requests-list" id="drv-requests-list">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             DRIVER SCREEN 3: ACTIVE BOOKING SCREEN
+             ========================================================= -->
+        <section id="screen-driver-active" class="app-screen" aria-labelledby="driver-active-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="driver-active-heading" tabindex="-1">Active Booking</h1>
+              <p class="header-sub" id="drv-active-id">No active booking</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card" id="drv-active-notice" role="note" hidden>
+              <span class="demo-notice-badge">ACTIVE JOB</span>
+              <p>Follow the steps below to complete your assigned dispatch.</p>
+            </div>
+
+            <div id="drv-active-empty" class="detail-card empty-state-card" hidden>
+              <h2>No Active Booking</h2>
+              <p>Accept a booking request from the Requests tab to begin assisting a customer.</p>
+              <button type="button" class="btn-primary-cta" data-nav="driver-requests">Browse Requests</button>
+            </div>
+
+            <div id="drv-active-content" class="active-job-content">
+              <!-- Status Card -->
+              <div class="status-hero-card">
+                <div class="status-pill-row">
+                  <span class="live-status-badge" id="drv-active-status-badge">Accepted</span>
+                  <span class="eta-text" id="drv-active-distance">-</span>
+                </div>
+                <h2 class="status-service-title" id="drv-active-service">Car Towing</h2>
+                <p class="status-car-line" id="drv-active-car">-</p>
+
+                <ol class="status-stepper is-three-steps" id="drv-active-stepper" aria-label="Active job progress">
+                  <li class="step is-done">
+                    <span class="step-marker" aria-hidden="true"></span>
+                    <span class="step-label">Accepted</span>
+                  </li>
+                  <li class="step is-current" aria-current="step">
+                    <span class="step-marker" aria-hidden="true"></span>
+                    <span class="step-label">In Progress</span>
+                  </li>
+                  <li class="step">
+                    <span class="step-marker" aria-hidden="true"></span>
+                    <span class="step-label">Completed</span>
+                  </li>
+                </ol>
+              </div>
+
+              <!-- Customer Contact -->
+              <section class="detail-card" aria-labelledby="drv-cust-contact-heading">
+                <h2 id="drv-cust-contact-heading" class="card-section-title">Customer Details</h2>
+                <div class="contact-placeholder-row">
+                  <div>
+                    <strong id="drv-active-customer">Customer</strong>
+                    <span class="contact-sub" id="drv-active-contact">Verified booking customer</span>
+                  </div>
+                  <span class="eta-chip">Verified</span>
+                </div>
+              </section>
+
+              <!-- Pickup & Destination -->
+              <section class="detail-card" aria-labelledby="drv-route-heading">
+                <h2 id="drv-route-heading" class="card-section-title">Pickup &amp; Destination</h2>
+                <div class="route-timeline">
+                  <div class="route-point">
+                    <span class="route-dot is-pickup" aria-hidden="true"></span>
+                    <div>
+                      <span class="route-label">Pickup Location</span>
+                      <strong class="route-value" id="drv-active-pickup">-</strong>
+                    </div>
+                  </div>
+                  <div class="route-connector" aria-hidden="true"></div>
+                  <div class="route-point">
+                    <span class="route-dot is-drop" aria-hidden="true"></span>
+                    <div>
+                      <span class="route-label">Drop Location</span>
+                      <strong class="route-value" id="drv-active-drop">-</strong>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <!-- Booking Details -->
+              <section class="detail-card" aria-labelledby="drv-details-heading">
+                <h2 id="drv-details-heading" class="card-section-title">Booking Details</h2>
+                <dl class="details-grid">
+                  <div class="detail-row">
+                    <dt>Booking ID</dt>
+                    <dd id="drv-detail-id">-</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt>Service Type</dt>
+                    <dd id="drv-detail-service">Car Towing</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt>Car Type</dt>
+                    <dd id="drv-detail-car">-</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt>Estimated Distance</dt>
+                    <dd id="drv-detail-distance">-</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt>Trip Settlement</dt>
+                    <dd id="drv-detail-payout">-</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <div class="confirm-actions">
+                <button type="button" class="btn-outline-navy" id="btn-driver-start-job">
+                  <span>Start Assistance (In Progress)</span>
+                </button>
+                <button type="button" class="btn-primary-cta" id="btn-driver-complete-job">
+                  <span>Mark as Completed</span>
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20 6 9 17l-5-5"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             DRIVER SCREEN 4: TRIP HISTORY & EARNINGS SCREEN
+             ========================================================= -->
+        <section id="screen-driver-earnings" class="app-screen" aria-labelledby="driver-earnings-heading" hidden inert>
+          <header class="sub-header">
+            <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 18l-6-6 6-6"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="driver-earnings-heading" tabindex="-1">Completed Trips</h1>
+              <p class="header-sub">Driver activity summary</p>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <div class="demo-notice-card is-prominent" id="drv-earnings-notice" role="note" hidden>
+              <span class="demo-notice-badge">TRIP SUMMARY</span>
+              <p>Summary of your completed towing and roadside assistance jobs.</p>
+            </div>
+
+            <div class="status-hero-card">
+              <div class="status-pill-row">
+                <span class="live-status-badge">Summary</span>
+                <span class="eta-text" id="drv-earnings-trips-count">0 completed trips</span>
+              </div>
+              <h2 class="earnings-hero-amount" id="drv-earnings-total">0 Trips</h2>
+              <p class="status-car-line">Completed Roadside Assistance Jobs</p>
+            </div>
+
+            <section class="section-block" aria-labelledby="drv-earnings-list-title">
+              <div class="section-head">
+                <h2 id="drv-earnings-list-title">Completed Jobs</h2>
+              </div>
+              <div class="history-list" id="drv-earnings-list">
+                <!-- Populated by app.js -->
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             DRIVER SCREEN 5: DRIVER PROFILE SCREEN
+             ========================================================= -->
+        <section id="screen-driver-profile" class="app-screen" aria-labelledby="driver-profile-heading" hidden inert>
+          <header class="profile-header">
+            <div class="profile-topbar">
+              <button type="button" class="back-btn" data-back="true" aria-label="Go back">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 18l-6-6 6-6"/>
+                </svg>
+              </button>
+              <h1 id="driver-profile-heading" class="profile-page-title" tabindex="-1">Partner Profile</h1>
+            </div>
+            <div class="profile-identity-card">
+              <div class="profile-avatar" id="drv-profile-avatar" aria-hidden="true">MR</div>
+              <div class="profile-info">
+                <h2 class="customer-name" id="drv-profile-name">Marcus Reed</h2>
+                <p class="customer-phone">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92Z"/>
+                  </svg>
+                  <span id="drv-profile-phone">+1 (555) 889-1200</span>
+                </p>
+                <p class="customer-email" id="drv-profile-email">marcus.partner@example.com &bull; Austin, TX</p>
+                <div class="profile-badges-row">
+                  <span class="member-badge">Driver</span>
+                  <button type="button" class="btn-edit-profile" id="btn-edit-driver-profile">Edit Profile</button>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          <div class="screen-body">
+            <!-- Vehicle Details -->
+            <section class="detail-card" aria-labelledby="drv-vehicle-heading">
+              <h2 id="drv-vehicle-heading" class="card-section-title">Vehicle Details</h2>
+              <dl class="details-grid">
+                <div class="detail-row">
+                  <dt>Vehicle Type</dt>
+                  <dd id="drv-vehicle-type">Flatbed Tow Truck</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Registration No.</dt>
+                  <dd id="drv-vehicle-plate">TX-TOW-4092</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Vehicle Capacity</dt>
+                  <dd id="drv-vehicle-capacity">Up to 4.5 Tons (SUV / Pickup)</dd>
+                </div>
+                <div class="detail-row">
+                  <dt>Operating City</dt>
+                  <dd id="drv-vehicle-city">Austin, TX</dd>
+                </div>
+              </dl>
+            </section>
+
+            <!-- Driver Booking History -->
+            <section class="section-block" aria-labelledby="drv-history-heading">
+              <div class="section-head">
+                <h2 id="drv-history-heading">Booking History</h2>
+                <span class="count-pill" id="drv-history-count">0 jobs</span>
+              </div>
+              <div class="history-list" id="drv-history-list">
+                <!-- Populated by app.js -->
+              </div>
+            </section>
+
+            <!-- Driver Logout -->
+            <section class="section-block" aria-label="Partner session">
+              <button type="button" class="btn-logout" id="btn-driver-logout">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <path d="M16 17l5-5-5-5"/>
+                  <path d="M21 12H9"/>
+                </svg>
+                <span>Logout</span>
+              </button>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <!-- Customer Bottom Navigation Bar (hidden on Auth & Driver screens) -->
+      <nav class="bottom-nav" id="bottom-nav" aria-label="Customer app navigation" hidden>
+        <button type="button" class="nav-item is-active" data-nav="home" aria-current="page">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+          </svg>
+          <span>Home</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="services">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/>
+            <rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/>
+            <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/>
+            <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/>
+          </svg>
+          <span>Services</span>
+        </button>
+
+        <button type="button" class="nav-item nav-item-book" data-nav="booking">
+          <span class="nav-book-fab" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+          </span>
+          <span>Book</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="status">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 7v5l3.2 2"/>
+          </svg>
+          <span>Status</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="profile">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+          </svg>
+          <span>Profile</span>
+        </button>
+      </nav>
+
+      <!-- Driver Bottom Navigation Bar (4 items: Home, Requests, Earnings, Profile) -->
+      <nav class="bottom-nav is-four-col" id="driver-bottom-nav" aria-label="Driver partner navigation" hidden>
+        <button type="button" class="nav-item is-active" data-nav="driver-home" aria-current="page">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+          </svg>
+          <span>Home</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="driver-requests">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+            <rect x="9" y="3" width="6" height="4" rx="1"/>
+            <path d="M9 12h6M9 16h4"/>
+          </svg>
+          <span>Requests</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="driver-earnings">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="5" width="19" height="14" rx="2.5"/>
+            <path d="M2.5 10h19"/>
+            <circle cx="16.5" cy="14.5" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <span>Earnings</span>
+        </button>
+
+        <button type="button" class="nav-item" data-nav="driver-profile">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4"/>
+            <path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>
+          </svg>
+          <span>Profile</span>
+        </button>
+      </nav>
+
+      <!-- Support Dialog Modal -->
+      <dialog id="support-dialog" class="support-dialog" closedby="any" aria-labelledby="support-dialog-title">
+        <div class="dialog-head">
+          <h2 id="support-dialog-title">Help &amp; Support</h2>
+          <button type="button" class="dialog-close" id="btn-close-support" aria-label="Close support dialog">&times;</button>
+        </div>
+        <div class="dialog-body">
+          <div class="dialog-info-box">
+            <strong>24/7 Roadside Helpline</strong>
+            <span>1-800-555-8691 (Emergency roadside dispatch support)</span>
+          </div>
+          <div class="dialog-info-box">
+            <strong>Roadside Safety Tip</strong>
+            <span>Turn on hazard lights, pull safely onto the shoulder, and stay clear of oncoming traffic while waiting for assistance.</span>
+          </div>
+          <form method="dialog">
+            <button type="submit" class="btn-primary-cta">Got It</button>
+          </form>
+        </div>
+      </dialog>
+
+      <!-- Forgot Password Dialog -->
+      <dialog id="forgot-dialog" class="support-dialog" closedby="any" aria-labelledby="forgot-dialog-title">
+        <div class="dialog-head">
+          <h2 id="forgot-dialog-title">Password Help</h2>
+          <button type="button" class="dialog-close" id="btn-close-forgot" aria-label="Close password help dialog">&times;</button>
+        </div>
+        <div class="dialog-body">
+          <div class="dialog-info-box">
+            <strong>Reset Password</strong>
+            <span>Enter your registered email address on the login screen and tap Forgot Password to receive a reset link.</span>
+          </div>
+          <div class="dialog-info-box" id="forgot-sample-box" hidden>
+            <strong>Saved Credentials</strong>
+            <span id="forgot-sample-creds"></span>
+          </div>
+          <button type="button" class="btn-primary-cta" id="btn-apply-demo-creds" hidden>Fill Credentials</button>
+        </div>
+      </dialog>
+
+      <!-- Edit Profile Dialog -->
+      <dialog id="edit-profile-dialog" class="support-dialog" closedby="any" aria-labelledby="edit-profile-title">
+        <div class="dialog-head">
+          <h2 id="edit-profile-title">Edit Profile</h2>
+          <button type="button" class="dialog-close" id="btn-close-edit-profile" aria-label="Close edit profile dialog">&times;</button>
+        </div>
+        <div class="dialog-body">
+          <form id="edit-profile-form" class="dialog-form" novalidate>
+            <div class="form-group">
+              <label for="edit-name">Full Name <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="edit-name" name="fullName" minlength="2" data-error="edit-name-error" required>
+              </div>
+              <div id="edit-name-error" class="error-msg">Please enter at least 2 characters.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-mobile">Mobile Number <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="tel" id="edit-mobile" name="mobile" inputmode="tel" data-error="edit-mobile-error" required>
+              </div>
+              <div id="edit-mobile-error" class="error-msg">Please enter at least 7 digits.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-email">Email Address <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="email" id="edit-email" name="email" inputmode="email" data-error="edit-email-error" required>
+              </div>
+              <div id="edit-email-error" class="error-msg">Please enter a valid email address.</div>
+            </div>
+
+            <button type="submit" class="btn-primary-cta">Save Changes</button>
+          </form>
+        </div>
+      </dialog>
+
+      <!-- Edit Driver Profile Demo Dialog -->
+      <dialog id="edit-driver-profile-dialog" class="support-dialog" closedby="any" aria-labelledby="edit-driver-profile-title">
+        <div class="dialog-head">
+          <h2 id="edit-driver-profile-title">Edit Partner Profile</h2>
+          <button type="button" class="dialog-close" id="btn-close-edit-driver-profile" aria-label="Close edit partner dialog">&times;</button>
+        </div>
+        <div class="dialog-body">
+          <form id="edit-driver-profile-form" class="dialog-form" novalidate>
+            <div class="form-group">
+              <label for="edit-drv-name">Full Name <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="edit-drv-name" name="fullName" minlength="2" data-error="edit-drv-name-error" required>
+              </div>
+              <div id="edit-drv-name-error" class="error-msg">Please enter at least 2 characters.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-drv-mobile">Mobile Number <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="tel" id="edit-drv-mobile" name="mobile" inputmode="tel" data-error="edit-drv-mobile-error" required>
+              </div>
+              <div id="edit-drv-mobile-error" class="error-msg">Please enter at least 7 digits.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-drv-email">Email <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="email" id="edit-drv-email" name="email" inputmode="email" data-error="edit-drv-email-error" required>
+              </div>
+              <div id="edit-drv-email-error" class="error-msg">Please enter a valid email address.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-drv-city">City <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="edit-drv-city" name="city" minlength="2" data-error="edit-drv-city-error" required>
+              </div>
+              <div id="edit-drv-city-error" class="error-msg">Please enter your operating city.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-drv-vehicle-type">Vehicle Type <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <select id="edit-drv-vehicle-type" name="vehicleType" data-error="edit-drv-vehicle-type-error" required>
+                  <option value="Flatbed Tow Truck">Flatbed Tow Truck</option>
+                  <option value="Wheel-Lift Tow Truck">Wheel-Lift Tow Truck</option>
+                  <option value="Heavy Winch Recovery">Heavy Winch Recovery</option>
+                  <option value="Roadside Service Van">Roadside Service Van</option>
+                </select>
+              </div>
+              <div id="edit-drv-vehicle-type-error" class="error-msg">Please select a vehicle type.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-drv-plate">Registration Number <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="edit-drv-plate" name="vehiclePlate" minlength="4" data-error="edit-drv-plate-error" required>
+              </div>
+              <div id="edit-drv-plate-error" class="error-msg">Please enter at least 4 characters.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="edit-drv-capacity">Vehicle Capacity <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <select id="edit-drv-capacity" name="vehicleCapacity" data-error="edit-drv-capacity-error" required>
+                  <option value="Up to 2.5 Tons (Sedan / Hatchback)">Up to 2.5 Tons (Sedan / Hatchback)</option>
+                  <option value="Up to 4.5 Tons (SUV / Pickup)">Up to 4.5 Tons (SUV / Pickup)</option>
+                  <option value="Up to 8.0 Tons (Heavy Recovery)">Up to 8.0 Tons (Heavy Recovery)</option>
+                </select>
+              </div>
+              <div id="edit-drv-capacity-error" class="error-msg">Please select vehicle capacity.</div>
+            </div>
+
+            <button type="submit" class="btn-primary-cta">Save Partner Profile</button>
+          </form>
+        </div>
+      </dialog>
+
+      <!-- Driver Reject Booking Reason Dialog (used in Live Supabase Mode) -->
+      <dialog id="driver-reject-dialog" class="support-dialog" closedby="any" aria-labelledby="driver-reject-title">
+        <div class="dialog-head">
+          <h2 id="driver-reject-title">Reject Booking Request</h2>
+          <button type="button" class="dialog-close" id="btn-close-driver-reject" aria-label="Close reject dialog">&times;</button>
+        </div>
+        <div class="dialog-body">
+          <form id="driver-reject-form" class="dialog-form" novalidate>
+            <input type="hidden" id="drv-reject-booking-uuid" value="">
+            <div class="dialog-info-box">
+              <strong>Per-Driver Rejection</strong>
+              <span>Rejecting hides this request from your queue while keeping it available for other approved drivers.</span>
+            </div>
+            <div class="form-group">
+              <label for="drv-reject-reason">Reason (optional)</label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="drv-reject-reason" name="reason" maxlength="160" placeholder="e.g. Too far from current route">
+              </div>
+            </div>
+            <div class="status-actions-row">
+              <button type="button" class="btn-outline-navy" id="btn-cancel-driver-reject">Cancel</button>
+              <button type="submit" class="btn-primary-cta" id="btn-confirm-driver-reject">Confirm Reject</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+    </div>
+
+    <!-- =========================================================
+         ADMIN DASHBOARD SHELL (DESKTOP SIDEBAR + MOBILE RESPONSIVE)
+         ========================================================= -->
+    <div class="admin-shell" id="admin-shell" hidden inert>
+      <div class="admin-sidebar-backdrop" id="admin-sidebar-backdrop" hidden></div>
+
+      <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin navigation">
+        <div class="admin-sidebar-head">
+          <div class="app-logo" aria-hidden="true">
+            <svg viewBox="0 0 40 40" width="26" height="26" fill="none">
+              <path d="M4 26h28l3-5h-7V11H14l-5 7H4v8Z" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M18 11l11-5-3 9" stroke="#FF6B1A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="11" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+              <circle cx="27" cy="27.5" r="3.5" fill="#0B162C" stroke="#FF6B1A" stroke-width="2.2"/>
+            </svg>
+          </div>
+          <div>
+            <span class="brand-name">CAR TOWING APP</span>
+            <span class="brand-tag">Your Roadside Rescue Partner</span>
+          </div>
+          <button type="button" class="dialog-close admin-mobile-close" id="btn-admin-close-sidebar" aria-label="Close navigation menu">&times;</button>
+        </div>
+
+        <nav class="admin-nav-list" aria-label="Admin sections">
+          <button type="button" class="admin-nav-item is-active" data-admin-view="overview" aria-current="page">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7.5" height="8.5" rx="1.5"/>
+              <rect x="13.5" y="3" width="7.5" height="5.5" rx="1.5"/>
+              <rect x="13.5" y="11.5" width="7.5" height="9.5" rx="1.5"/>
+              <rect x="3" y="14.5" width="7.5" height="6.5" rx="1.5"/>
+            </svg>
+            <span>Dashboard</span>
+          </button>
+
+          <button type="button" class="admin-nav-item" data-admin-view="customers">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="8" r="3.5"/>
+              <path d="M2.5 20a6.5 6.5 0 0 1 13 0"/>
+              <circle cx="17.5" cy="9" r="2.5"/>
+              <path d="M16 14.5a5 5 0 0 1 5.5 5.5"/>
+            </svg>
+            <span>Customers</span>
+          </button>
+
+          <button type="button" class="admin-nav-item" data-admin-view="drivers">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 16h16l2-4h-4V7H8L5 11H2v5Z"/>
+              <circle cx="6.5" cy="17.5" r="2"/>
+              <circle cx="15.5" cy="17.5" r="2"/>
+            </svg>
+            <span>Drivers</span>
+          </button>
+
+          <button type="button" class="admin-nav-item" data-admin-view="bookings">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="4" width="16" height="17" rx="2.5"/>
+              <path d="M8 2v4M16 2v4M4 10h16M8 14h8M8 17h5"/>
+            </svg>
+            <span>Bookings</span>
+          </button>
+
+          <button type="button" class="admin-nav-item" data-admin-view="services">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>
+            </svg>
+            <span>Services</span>
+          </button>
+
+          <button type="button" class="admin-nav-item" data-admin-view="reports">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
+            </svg>
+            <span>Reports</span>
+          </button>
+
+          <button type="button" class="admin-nav-item" data-admin-view="settings">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+            <span>Settings</span>
+          </button>
+        </nav>
+
+        <div class="admin-sidebar-footer">
+          <div class="admin-user-chip">
+            <span class="avatar-mini" aria-hidden="true">AD</span>
+            <div>
+              <strong>Admin</strong>
+              <small id="admin-sidebar-email">admin@cartowingapp.com</small>
+            </div>
+          </div>
+          <button type="button" class="btn-admin-logout" id="btn-admin-logout">Logout</button>
+        </div>
+      </aside>
+
+      <div class="admin-workspace">
+        <header class="admin-topbar">
+          <div class="admin-topbar-left">
+            <button type="button" class="admin-hamburger" id="btn-admin-open-sidebar" aria-label="Open admin navigation">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                <path d="M3 6h18M3 12h18M3 18h18"/>
+              </svg>
+            </button>
+            <div>
+              <h1 id="admin-topbar-title" tabindex="-1">Dashboard Overview</h1>
+              <p class="admin-topbar-sub" id="admin-topbar-sub">Operations &amp; Dispatch Console</p>
+            </div>
+          </div>
+          <div class="admin-topbar-actions">
+            <button type="button" class="chip-btn" id="btn-admin-refresh" hidden>Refresh Data</button>
+            <span class="demo-notice-badge" id="admin-mode-badge" hidden>Admin</span>
+          </div>
+        </header>
+
+        <main class="admin-main" id="admin-main">
+          <div id="admin-live-alert" class="form-alert-error" role="alert" hidden></div>
+          <!-- 1. OVERVIEW -->
+          <section id="admin-view-overview" class="admin-view is-active" aria-labelledby="admin-topbar-title">
+            <div class="demo-notice-card" id="admin-overview-notice" role="note" hidden>
+              <span class="demo-notice-badge">OVERVIEW</span>
+              <p>Live operational metrics across customers, drivers, and bookings.</p>
+            </div>
+
+            <div class="admin-kpi-grid" id="admin-kpi-grid">
+              <article class="admin-kpi-card"><span class="stat-label">Total Customers</span><strong class="stat-value" id="kpi-customers">0</strong></article>
+              <article class="admin-kpi-card"><span class="stat-label">Total Drivers</span><strong class="stat-value" id="kpi-drivers">0</strong></article>
+              <article class="admin-kpi-card"><span class="stat-label">Total Bookings</span><strong class="stat-value" id="kpi-bookings">0</strong></article>
+              <article class="admin-kpi-card"><span class="stat-label">Pending Bookings</span><strong class="stat-value" id="kpi-pending">0</strong></article>
+              <article class="admin-kpi-card"><span class="stat-label">Completed Bookings</span><strong class="stat-value" id="kpi-completed">0</strong></article>
+              <article class="admin-kpi-card"><span class="stat-label">Cancelled Bookings</span><strong class="stat-value" id="kpi-cancelled">0</strong></article>
+              <article class="admin-kpi-card is-highlight"><span class="stat-label">Completion Rate</span><strong class="stat-value" id="kpi-revenue">0%</strong></article>
+            </div>
+
+            <div class="admin-charts-grid">
+              <article class="admin-panel-card">
+                <div class="admin-card-head">
+                  <h2>Bookings by Status</h2>
+                  <span class="count-pill">Current overview</span>
+                </div>
+                <div class="bar-chart-list" id="admin-status-chart"></div>
+              </article>
+
+              <article class="admin-panel-card">
+                <div class="admin-card-head">
+                  <h2>Service Demand</h2>
+                  <span class="count-pill">By service</span>
+                </div>
+                <div class="bar-chart-list" id="admin-service-chart"></div>
+              </article>
+            </div>
+
+            <article class="admin-panel-card">
+              <div class="admin-card-head">
+                <h2>Recent Bookings</h2>
+                <button type="button" class="text-link-btn" data-admin-jump="bookings">Manage all</button>
+              </div>
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Booking ID</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Service</th>
+                      <th scope="col">Driver</th>
+                      <th scope="col">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-overview-bookings-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <!-- 2. CUSTOMERS -->
+          <section id="admin-view-customers" class="admin-view" aria-label="Customer Management" hidden inert>
+            <div class="admin-toolbar">
+              <search class="admin-search-box">
+                <label for="admin-cust-search" class="visually-hidden">Search customers</label>
+                <input type="search" id="admin-cust-search" placeholder="Search customers by name, mobile, or email...">
+              </search>
+              <span class="count-pill" id="admin-cust-count">0 customers</span>
+            </div>
+
+            <article class="admin-panel-card">
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Mobile</th>
+                      <th scope="col">Email</th>
+                      <th scope="col">Trips</th>
+                      <th scope="col">Account Status</th>
+                      <th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-customers-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <!-- 3. DRIVERS -->
+          <section id="admin-view-drivers" class="admin-view" aria-label="Driver Management" hidden inert>
+            <div class="admin-toolbar">
+              <search class="admin-search-box">
+                <label for="admin-drv-search" class="visually-hidden">Search drivers</label>
+                <input type="search" id="admin-drv-search" placeholder="Search drivers by name, city, vehicle, or plate...">
+              </search>
+              <span class="count-pill" id="admin-drv-count">0 drivers</span>
+            </div>
+
+            <article class="admin-panel-card">
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Driver</th>
+                      <th scope="col">Vehicle Info</th>
+                      <th scope="col">Availability</th>
+                      <th scope="col">Approval Status</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-drivers-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <!-- 4. BOOKINGS -->
+          <section id="admin-view-bookings" class="admin-view" aria-label="Booking Management" hidden inert>
+            <div class="admin-toolbar">
+              <span class="count-pill" id="admin-bookings-count">0 bookings</span>
+              <span class="field-hint">Manage and update booking statuses below</span>
+            </div>
+
+            <article class="admin-panel-card">
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Booking ID</th>
+                      <th scope="col">Customer</th>
+                      <th scope="col">Driver</th>
+                      <th scope="col">Route (Pickup &rarr; Drop)</th>
+                      <th scope="col">Service</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-bookings-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <!-- 5. SERVICES -->
+          <section id="admin-view-services" class="admin-view" aria-label="Service Management" hidden inert>
+            <div class="admin-toolbar">
+              <span class="count-pill" id="admin-services-count">5 services</span>
+              <button type="button" class="btn-card-book" id="btn-admin-add-service">+ Add Service</button>
+            </div>
+
+            <div class="admin-services-grid" id="admin-services-grid"></div>
+          </section>
+
+          <!-- 6. REPORTS -->
+          <section id="admin-view-reports" class="admin-view" aria-label="Reports" hidden inert>
+            <div class="demo-notice-card is-prominent" id="admin-reports-notice" role="note" hidden>
+              <span class="demo-notice-badge">REPORTS SUMMARY</span>
+              <p>Summary of completed bookings and driver activity.</p>
+            </div>
+
+            <div class="admin-kpi-grid">
+              <article class="admin-kpi-card"><span class="stat-label">Total Bookings</span><strong class="stat-value" id="rep-total">0</strong></article>
+              <article class="admin-kpi-card"><span class="stat-label">Completed Bookings</span><strong class="stat-value" id="rep-completed">0</strong></article>
+              <article class="admin-kpi-card"><span class="stat-label">Cancelled Bookings</span><strong class="stat-value" id="rep-cancelled">0</strong></article>
+              <article class="admin-kpi-card is-highlight"><span class="stat-label">Completion Rate</span><strong class="stat-value" id="rep-revenue">0%</strong></article>
+            </div>
+
+            <article class="admin-panel-card">
+              <div class="admin-card-head">
+                <h2>Driver Performance Summary</h2>
+              </div>
+              <div class="admin-table-wrap">
+                <table class="admin-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Driver</th>
+                      <th scope="col">Vehicle</th>
+                      <th scope="col">City</th>
+                      <th scope="col">Completed Jobs</th>
+                      <th scope="col">Approval Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admin-reports-drivers-tbody"></tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+
+          <!-- 7. SETTINGS -->
+          <section id="admin-view-settings" class="admin-view" aria-label="Admin Settings" hidden inert>
+            <div class="admin-charts-grid">
+              <article class="admin-panel-card">
+                <div class="admin-card-head">
+                  <h2>Admin Account</h2>
+                  <span class="status-pill is-completed-status" id="admin-session-pill">Admin Session</span>
+                </div>
+                <dl class="details-grid">
+                  <div class="detail-row">
+                    <dt>Admin Email</dt>
+                    <dd id="settings-admin-email">admin@cartowingapp.com</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt>Role</dt>
+                    <dd>Admin</dd>
+                  </div>
+                  <div class="detail-row">
+                    <dt>Status</dt>
+                    <dd>Active</dd>
+                  </div>
+                </dl>
+              </article>
+
+              <article class="admin-panel-card">
+                <div class="admin-card-head">
+                  <h2>Operations Controls</h2>
+                </div>
+                <p class="admin-settings-copy">Manage portal actions or switch to the customer sign-in screen.</p>
+                <div class="admin-settings-actions">
+                  <button type="button" class="btn-outline-orange" id="btn-admin-reset-demo" hidden>Reset Session Data</button>
+                  <button type="button" class="btn-outline-navy" id="btn-admin-switch-login">Go to App Login</button>
+                </div>
+              </article>
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <!-- Admin Customer Details Dialog -->
+      <dialog id="admin-customer-dialog" class="support-dialog is-admin-dialog" closedby="any" aria-labelledby="admin-cust-dialog-title">
+        <div class="dialog-head">
+          <h2 id="admin-cust-dialog-title">Customer Details</h2>
+          <button type="button" class="dialog-close" data-close-dialog="admin-customer-dialog" aria-label="Close customer details">&times;</button>
+        </div>
+        <div class="dialog-body" id="admin-cust-dialog-body"></div>
+      </dialog>
+
+      <!-- Admin Driver Details Dialog -->
+      <dialog id="admin-driver-dialog" class="support-dialog is-admin-dialog" closedby="any" aria-labelledby="admin-drv-dialog-title">
+        <div class="dialog-head">
+          <h2 id="admin-drv-dialog-title">Driver Details</h2>
+          <button type="button" class="dialog-close" data-close-dialog="admin-driver-dialog" aria-label="Close driver details">&times;</button>
+        </div>
+        <div class="dialog-body" id="admin-drv-dialog-body"></div>
+      </dialog>
+
+      <!-- Admin Booking Details & Status Update Dialog -->
+      <dialog id="admin-booking-dialog" class="support-dialog is-admin-dialog" closedby="any" aria-labelledby="admin-book-dialog-title">
+        <div class="dialog-head">
+          <h2 id="admin-book-dialog-title">Booking Details</h2>
+          <button type="button" class="dialog-close" data-close-dialog="admin-booking-dialog" aria-label="Close booking details">&times;</button>
+        </div>
+        <div class="dialog-body" id="admin-book-dialog-body"></div>
+      </dialog>
+
+      <!-- Admin Add/Edit Service Dialog -->
+      <dialog id="admin-service-dialog" class="support-dialog is-admin-dialog" closedby="any" aria-labelledby="admin-svc-dialog-title">
+        <div class="dialog-head">
+          <h2 id="admin-svc-dialog-title">Add Service</h2>
+          <button type="button" class="dialog-close" data-close-dialog="admin-service-dialog" aria-label="Close service dialog">&times;</button>
+        </div>
+        <div class="dialog-body">
+          <form id="admin-service-form" class="dialog-form" novalidate>
+            <input type="hidden" id="admin-svc-id" value="">
+            <div class="form-group">
+              <label for="admin-svc-name">Service Name <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="admin-svc-name" minlength="2" placeholder="e.g. Highway Winch Out" data-error="admin-svc-name-error" required>
+              </div>
+              <div id="admin-svc-name-error" class="error-msg">Please enter a service name.</div>
+            </div>
+            <div class="form-group">
+              <label for="admin-svc-desc">Description <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="admin-svc-desc" minlength="5" placeholder="Short service description" data-error="admin-svc-desc-error" required>
+              </div>
+              <div id="admin-svc-desc-error" class="error-msg">Please enter at least 5 characters.</div>
+            </div>
+            <div class="form-group">
+              <label for="admin-svc-eta">ETA Label <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="admin-svc-eta" minlength="2" placeholder="e.g. 15–20 min" data-error="admin-svc-eta-error" required>
+              </div>
+              <div id="admin-svc-eta-error" class="error-msg">Please enter an ETA label.</div>
+            </div>
+            <div class="form-group" id="admin-svc-price-group">
+              <label for="admin-svc-price">Estimate (USD) <span class="req" aria-hidden="true">*</span></label>
+              <div class="input-with-icon is-compact">
+                <input type="text" id="admin-svc-price" inputmode="decimal" placeholder="e.g. 75" data-error="admin-svc-price-error" required>
+              </div>
+              <div id="admin-svc-price-error" class="error-msg">Please enter a valid positive number.</div>
+            </div>
+            <label class="admin-checkbox-row">
+              <input type="checkbox" id="admin-svc-active" checked>
+              <span>Service is Active</span>
+            </label>
+            <button type="submit" class="btn-primary-cta" id="btn-admin-save-service">Save Service</button>
+          </form>
+        </div>
+      </dialog>
+    </div>
+  </div>
+
+  <!-- Visual confirmation toast & screen reader polite announcer -->
+  <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
+  <div id="sr-announcer" class="visually-hidden" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="supabase/config.example.js"></script>
+  <script src="supabase/config.js"></script>
+  <script src="services/data-adapter.js"></script>
+  <script src="services/supabase-client.js"></script>
+  <script src="services/booking-map.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
