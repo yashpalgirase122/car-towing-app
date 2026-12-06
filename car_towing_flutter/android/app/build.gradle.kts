@@ -15,9 +15,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.cartowing.car_towing_flutter"
-    compileSdk = 37
-    buildToolsVersion = "36.0.0"
-    ndkVersion = "30.0.16248370"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
