@@ -84,6 +84,31 @@ void main() {
       expect(manual.shouldShowPrompt, isTrue);
     });
 
+    test('parses version_code & apk_sha256 and detects higher versionCode on same versionName', () async {
+      final manifest = AppUpdateManifest.fromJson({
+        'latest_version': '1.1.0',
+        'version_code': 12,
+        'minimum_supported_version': '1.0.0',
+        'apk_download_url': 'https://github.com/yashpalgirase122/car-towing-app/releases/download/v1.1.0-b12/car-towing-app-v1.1.0.apk',
+        'apk_sha256': 'ABCDEF123456',
+        'release_notes': 'Automated release',
+        'force_update': false,
+      });
+
+      expect(manifest.versionCode, 12);
+      expect(manifest.apkSha256, 'abcdef123456');
+
+      final res = await AppUpdateService.evaluateManifest(
+        currentVersion: '1.1.0',
+        currentVersionCode: 2,
+        manifest: manifest,
+        manualCheck: false,
+      );
+      expect(res.updateAvailable, isTrue);
+      expect(res.isMandatory, isFalse);
+      expect(res.shouldShowPrompt, isTrue);
+    });
+
     test('enforces mandatory update when below minimum_supported_version', () async {
       final now = DateTime.utc(2026, 12, 6, 12, 0);
       final res = await AppUpdateService.evaluateManifest(
@@ -165,11 +190,12 @@ void main() {
       expect(find.text('Later'), findsOneWidget);
     });
 
-    testWidgets('hides Later button when update is mandatory', (tester) async {
+    testWidgets('renders blocking full-screen Update Required view when mandatory', (tester) async {
       const result = AppUpdateCheckResult(
         currentVersion: '1.0.0',
         manifest: AppUpdateManifest(
           latestVersion: '1.1.0',
+          versionCode: 2,
           minimumSupportedVersion: '1.1.0',
           apkDownloadUrl: 'https://example.com/app-release.apk',
           releaseNotes: 'Critical security and pricing update.',
@@ -183,13 +209,12 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.buildLightTheme(),
-          home: const Scaffold(
-            body: AppUpdateDialog(result: result),
-          ),
+          home: const UpdateRequiredScreen(result: result),
         ),
       );
 
-      expect(find.text('Required App Update'), findsOneWidget);
+      expect(find.text('Update Required to Continue'), findsOneWidget);
+      expect(find.text('v1.1.0 (Build 2)'), findsOneWidget);
       expect(find.text('Update Now'), findsOneWidget);
       expect(find.text('Later'), findsNothing);
     });

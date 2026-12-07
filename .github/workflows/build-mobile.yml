@@ -2,15 +2,36 @@ name: Build Mobile (Android APK & iOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      force_update:
+        description: 'Mark release as mandatory (force_update)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+      release_notes:
+        description: 'Optional release notes shown inside the Android app'
+        required: false
+        default: ''
+        type: string
   push:
-    paths:
-      - 'car_towing_flutter/**'
-      - '.github/workflows/build-mobile.yml'
+    branches:
+      - main
+    paths-ignore:
+      - 'app-update.json'
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   android-release-apk:
     name: Priority 1 - Android Release APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: car_towing_flutter
@@ -18,6 +39,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -80,19 +103,186 @@ jobs:
             echo "No ANDROID_KEYSTORE_BASE64 secret configured; Gradle will fall back cleanly."
           fi
 
-      - name: Flutter pub get & static analysis
+      - name: Compute automatic release version & release notes
+        id: meta
+        working-directory: .
+        shell: bash
+        env:
+          INPUT_FORCE: ${{ github.event.inputs.force_update || 'false' }}
+          INPUT_NOTES: ${{ github.event.inputs.release_notes || '' }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+
+          with open('car_towing_flutter/pubspec.yaml', 'r', encoding='utf-8') as f:
+              pub = f.read()
+          m = re.search(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)(?:\+([0-9]+))?', pub, re.M)
+          if not m:
+              raise SystemExit('Could not parse version in car_towing_flutter/pubspec.yaml')
+          base_ver = m.group(1)
+          pub_build = int(m.group(2) or '1')
+          major, minor, pub_patch = [int(x) for x in base_ver.split('.')]
+
+          manifest_ver = '0.0.0'
+          manifest_code = 0
+          min_supported = '1.0.0'
+          if os.path.exists('app-update.json'):
+              with open('app-update.json', 'r', encoding='utf-8') as f:
+                  manifest = json.load(f)
+              manifest_ver = str(manifest.get('latest_version', '0.0.0')).strip()
+              manifest_code = int(manifest.get('version_code', 0) or 0)
+              min_supported = str(manifest.get('minimum_supported_version', '1.0.0')).strip() or '1.0.0'
+
+          run_num = int(os.environ['RUN_NUMBER'])
+          build_code = max(pub_build, manifest_code + 1, run_num + 10)
+
+          def parse_sem(v):
+              parts = re.sub(r'[^0-9.]', '', v.split('+')[0]).split('.')
+              while len(parts) < 3:
+                  parts.append('0')
+              return tuple(int(p or 0) for p in parts[:3])
+
+          cur_m = parse_sem(manifest_ver)
+          next_patch = max(pub_patch, run_num)
+          candidate = (major, minor, next_patch)
+          if candidate <= cur_m:
+              if (major, minor) == (cur_m[0], cur_m[1]):
+                  candidate = (major, minor, cur_m[2] + 1)
+              elif (major, minor) < (cur_m[0], cur_m[1]):
+                  candidate = (cur_m[0], cur_m[1], cur_m[2] + 1)
+
+          version_name = f"{candidate[0]}.{candidate[1]}.{candidate[2]}"
+          release_tag = f"v{version_name}-b{build_code}"
+
+          commit_subject = subprocess.check_output(
+              ['git', 'log', '-1', '--pretty=%s'], text=True
+          ).strip()
+          commit_body = subprocess.check_output(
+              ['git', 'log', '-1', '--pretty=%b'], text=True
+          ).strip()
+          combined_msg = f"{commit_subject}\n{commit_body}".lower()
+
+          custom_notes = os.environ.get('INPUT_NOTES', '').strip()
+          release_notes = custom_notes or commit_subject or f"CAR TOWING APP automated release {version_name}."
+          force_update = (
+              os.environ.get('INPUT_FORCE', 'false').lower() == 'true'
+              or '[force-update]' in combined_msg
+              or '[mandatory]' in combined_msg
+          )
+
+          out_path = os.environ['GITHUB_OUTPUT']
+          with open(out_path, 'a', encoding='utf-8') as out:
+              out.write(f"version_name={version_name}\n")
+              out.write(f"version_code={build_code}\n")
+              out.write(f"min_supported={min_supported}\n")
+              out.write(f"release_tag={release_tag}\n")
+              out.write(f"apk_asset_name=car-towing-app-v{version_name}.apk\n")
+              out.write(f"force_update={'true' if force_update else 'false'}\n")
+              out.write(f"release_notes={release_notes.replace(chr(10), ' ').strip()}\n")
+
+          print(f"Resolved Release: {version_name} (code {build_code}), tag={release_tag}, force={force_update}")
+          PY
+
+      - name: Flutter pub get, analyze & tests
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos
+          flutter test
 
       - name: Build Android Release APK
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release \
+            --build-name="${{ steps.meta.outputs.version_name }}" \
+            --build-number="${{ steps.meta.outputs.version_code }}" \
+            --dart-define="APP_VERSION=${{ steps.meta.outputs.version_name }}" \
+            --dart-define="APP_BUILD_NUMBER=${{ steps.meta.outputs.version_code }}"
 
-      - name: Verify APK exists and size > 0
+      - name: Verify APK exists, inspect size & compute SHA-256
+        id: apk
         run: |
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK_PATH"
           ls -lh "$APK_PATH"
+          mkdir -p build/release-assets
+          cp "$APK_PATH" "build/release-assets/${{ steps.meta.outputs.apk_asset_name }}"
+          cp "$APK_PATH" "build/release-assets/app-release.apk"
+          SHA256=$(sha256sum "$APK_PATH" | awk '{print $1}')
+          echo "$SHA256  ${{ steps.meta.outputs.apk_asset_name }}" > "build/release-assets/${{ steps.meta.outputs.apk_asset_name }}.sha256"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "APK SHA-256: $SHA256"
+
+      - name: Publish immutable GitHub Release & APK assets
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.release_tag }}
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          ASSET_NAME: ${{ steps.meta.outputs.apk_asset_name }}
+          NOTES: ${{ steps.meta.outputs.release_notes }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "ERROR: Release tag $TAG already exists. Refusing to overwrite or delete existing releases."
+            exit 1
+          fi
+          gh release create "$TAG" \
+            "car_towing_flutter/build/release-assets/${ASSET_NAME}" \
+            "car_towing_flutter/build/release-assets/app-release.apk" \
+            "car_towing_flutter/build/release-assets/${ASSET_NAME}.sha256" \
+            --title "CAR TOWING APP v${VERSION_NAME} (Build ${VERSION_CODE})" \
+            --notes "${NOTES}"
+
+      - name: Update app-update.json & commit to main
+        working-directory: .
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          MIN_SUPPORTED: ${{ steps.meta.outputs.min_supported }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+          ASSET_NAME: ${{ steps.meta.outputs.apk_asset_name }}
+          APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+          FORCE_UPDATE: ${{ steps.meta.outputs.force_update }}
+          RELEASE_NOTES: ${{ steps.meta.outputs.release_notes }}
+        run: |
+          python3 - <<'PY'
+          import datetime, json, os
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          tag = os.environ['RELEASE_TAG']
+          asset = os.environ['ASSET_NAME']
+          manifest = {
+              "latest_version": os.environ['VERSION_NAME'],
+              "version_code": int(os.environ['VERSION_CODE']),
+              "minimum_supported_version": os.environ['MIN_SUPPORTED'],
+              "apk_download_url": f"https://github.com/{repo}/releases/download/{tag}/{asset}",
+              "apk_sha256": os.environ['APK_SHA256'],
+              "release_notes": os.environ['RELEASE_NOTES'],
+              "force_update": os.environ['FORCE_UPDATE'].lower() == 'true',
+              "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          with open('app-update.json', 'w', encoding='utf-8') as f:
+              json.dump(manifest, f, indent=2)
+              f.write('\n')
+          print(json.dumps(manifest, indent=2))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app-update.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): update app-update.json for v${VERSION_NAME} (${VERSION_CODE}) [skip ci]"
+            for attempt in 1 2 3; do
+              if git pull --rebase origin main && git push origin HEAD:main; then
+                echo "Pushed app-update.json for v${VERSION_NAME} on attempt $attempt"
+                break
+              fi
+              echo "Push conflict on attempt $attempt, retrying..."
+              sleep 3
+              if [ "$attempt" -eq 3 ]; then
+                exit 1
+              fi
+            done
+          fi
 
       - name: Upload app-release.apk Artifact
         uses: actions/upload-artifact@v4

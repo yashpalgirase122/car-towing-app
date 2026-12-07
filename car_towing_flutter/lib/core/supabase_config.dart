@@ -5,8 +5,14 @@
 class SupabaseAppConfig {
   const SupabaseAppConfig._();
 
-  static const String appVersion = '1.1.0';
-  static const int appBuildNumber = 2;
+  static const String appVersion = String.fromEnvironment(
+    'APP_VERSION',
+    defaultValue: '1.1.0',
+  );
+  static const int appBuildNumber = int.fromEnvironment(
+    'APP_BUILD_NUMBER',
+    defaultValue: 2,
+  );
 
   static const String projectUrl = String.fromEnvironment(
     'SUPABASE_URL',

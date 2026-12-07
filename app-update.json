@@ -1,7 +1,8 @@
 {
-  "latest_version": "1.0.0",
+  "latest_version": "1.1.0",
+  "version_code": 2,
   "minimum_supported_version": "1.0.0",
   "apk_download_url": "https://github.com/yashpalgirase122/car-towing-app/releases/latest/download/app-release.apk",
-  "release_notes": "Initial CAR TOWING APP mobile release with live Supabase services, remote pricing, GPS Mumbai/Navi Mumbai validation, and real-time booking sync.",
+  "release_notes": "Admin-controlled fixed service pricing, vehicle-wise Car Towing pricing, Customer Bill generation, Cash/Online selection UI, and automatic in-app updates.",
   "force_update": false
 }

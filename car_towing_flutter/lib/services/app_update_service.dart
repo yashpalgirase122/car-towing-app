@@ -67,23 +67,32 @@ class AppSemanticVersion implements Comparable<AppSemanticVersion> {
 class AppUpdateManifest {
   const AppUpdateManifest({
     required this.latestVersion,
+    this.versionCode,
     required this.minimumSupportedVersion,
     required this.apkDownloadUrl,
+    this.apkSha256,
     required this.releaseNotes,
     required this.forceUpdate,
   });
 
   final String latestVersion;
+  final int? versionCode;
   final String minimumSupportedVersion;
   final String apkDownloadUrl;
+  final String? apkSha256;
   final String releaseNotes;
   final bool forceUpdate;
 
   factory AppUpdateManifest.fromJson(Map<String, dynamic> json) {
     final latest = (json['latest_version'] ?? '').toString().trim();
+    final rawCode = json['version_code'];
+    final versionCode = rawCode is num
+        ? rawCode.toInt()
+        : int.tryParse((rawCode ?? '').toString().trim());
     final minVer =
         (json['minimum_supported_version'] ?? latest).toString().trim();
     final url = (json['apk_download_url'] ?? '').toString().trim();
+    final shaRaw = (json['apk_sha256'] ?? '').toString().trim();
     final notes = (json['release_notes'] ?? '').toString().trim();
     final forceRaw = json['force_update'];
     final force = forceRaw == true || forceRaw?.toString().toLowerCase() == 'true';
@@ -98,8 +107,10 @@ class AppUpdateManifest {
 
     return AppUpdateManifest(
       latestVersion: latest,
+      versionCode: versionCode,
       minimumSupportedVersion: minVer,
       apkDownloadUrl: url,
+      apkSha256: shaRaw.isEmpty ? null : shaRaw.toLowerCase(),
       releaseNotes: notes.isEmpty ? 'Bug fixes and performance improvements.' : notes,
       forceUpdate: force,
     );
@@ -152,8 +163,9 @@ class AppUpdateService {
 
   static const String _snoozeKey = 'car_towing_update_snooze_v1';
   static const Duration _optionalSnoozeDuration = Duration(hours: 24);
+  static const Duration _periodicMinInterval = Duration(minutes: 5);
 
-  bool _startupCheckedThisRun = false;
+  DateTime? _lastAutoCheckAt;
 
   static bool isValidHttpsUrl(String rawUrl) {
     final trimmed = rawUrl.trim();
@@ -174,6 +186,7 @@ class AppUpdateService {
 
   static Future<AppUpdateCheckResult> evaluateManifest({
     required String currentVersion,
+    int? currentVersionCode,
     required AppUpdateManifest manifest,
     required bool manualCheck,
     String? snoozedVersion,
@@ -195,7 +208,12 @@ class AppUpdateService {
     }
 
     final belowMinimum = currentSem < minSem;
-    final updateAvailable = (latestSem > currentSem) || belowMinimum;
+    final newerSem = latestSem > currentSem;
+    final newerCode = manifest.versionCode != null &&
+        currentVersionCode != null &&
+        latestSem == currentSem &&
+        manifest.versionCode! > currentVersionCode;
+    final updateAvailable = newerSem || newerCode || belowMinimum;
     final isMandatory = manifest.forceUpdate || belowMinimum;
 
     if (!updateAvailable) {
@@ -230,11 +248,16 @@ class AppUpdateService {
 
   Future<AppUpdateCheckResult?> checkForUpdate({
     bool manual = false,
+    bool forcePeriodic = false,
     String? manifestUrlOverride,
   }) async {
-    if (!manual && _startupCheckedThisRun) return null;
     if (!manual && !Platform.isAndroid) return null;
-    if (!manual) _startupCheckedThisRun = true;
+    if (!manual && !forcePeriodic && _lastAutoCheckAt != null) {
+      if (DateTime.now().difference(_lastAutoCheckAt!) < _periodicMinInterval) {
+        return null;
+      }
+    }
+    if (!manual) _lastAutoCheckAt = DateTime.now();
 
     final targetUrl =
         (manifestUrlOverride ?? SupabaseAppConfig.updateManifestUrl).trim();
@@ -277,11 +300,28 @@ class AppUpdateService {
 
       return await evaluateManifest(
         currentVersion: installed.versionName,
+        currentVersionCode: installed.versionCode,
         manifest: manifest,
         manualCheck: manual,
         snoozedVersion: snooze?.version,
         snoozedAt: snooze?.dismissedAt,
       );
+    } on SocketException {
+      if (manual) {
+        throw const ApkInstallException(
+          'OFFLINE',
+          'No internet connection. Connect to Wi-Fi or mobile data and try again.',
+        );
+      }
+      return null;
+    } on TimeoutException {
+      if (manual) {
+        throw const ApkInstallException(
+          'TIMEOUT',
+          'Update check timed out. Please try again.',
+        );
+      }
+      return null;
     } catch (err) {
       if (manual) rethrow;
       return null;
@@ -447,6 +487,18 @@ class AppUpdateService {
       if (err is ApkInstallException) rethrow;
       if (cancelToken.isCancelled) {
         throw const ApkInstallException('CANCELLED', 'Download cancelled.');
+      }
+      if (err is SocketException) {
+        throw const ApkInstallException(
+          'OFFLINE',
+          'No internet connection during download. Check your connection and tap Retry Update.',
+        );
+      }
+      if (err is TimeoutException) {
+        throw const ApkInstallException(
+          'TIMEOUT',
+          'APK download timed out. Please retry on a stable connection.',
+        );
       }
       throw ApkInstallException(
         'NETWORK_ERROR',

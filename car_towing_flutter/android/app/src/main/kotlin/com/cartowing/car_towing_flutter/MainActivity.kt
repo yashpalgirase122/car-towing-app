@@ -107,7 +107,9 @@ class MainActivity : FlutterActivity() {
                     "openUnknownAppsSettings" -> openUnknownAppsSettings(result)
                     "verifyAndInstallApk" -> {
                         val filePath = call.argument<String>("filePath")
-                        verifyAndInstallApk(filePath, result)
+                        val expectedVersionCode = (call.argument<Number>("expectedVersionCode"))?.toLong()
+                        val expectedSha256 = call.argument<String>("expectedSha256")
+                        verifyAndInstallApk(filePath, expectedVersionCode, expectedSha256, result)
                     }
                     else -> result.notImplemented()
                 }
@@ -417,7 +419,12 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun verifyAndInstallApk(filePath: String?, result: MethodChannel.Result) {
+    private fun verifyAndInstallApk(
+        filePath: String?,
+        expectedVersionCode: Long?,
+        expectedSha256: String?,
+        result: MethodChannel.Result
+    ) {
         if (filePath.isNullOrBlank()) {
             result.error("INVALID_APK", "APK file path is missing.", null)
             return
@@ -426,6 +433,31 @@ class MainActivity : FlutterActivity() {
         if (!apkFile.exists() || !apkFile.isFile || apkFile.length() <= 0L) {
             result.error("INVALID_APK", "Downloaded APK file is missing or empty.", null)
             return
+        }
+
+        if (!expectedSha256.isNullOrBlank()) {
+            val actualHash = try {
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                val buf = ByteArray(8192)
+                apkFile.inputStream().use { input ->
+                    var read = input.read(buf)
+                    while (read != -1) {
+                        digest.update(buf, 0, read)
+                        read = input.read(buf)
+                    }
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            } catch (_: Exception) {
+                ""
+            }
+            if (!actualHash.equals(expectedSha256.trim(), ignoreCase = true)) {
+                result.error(
+                    "CHECKSUM_MISMATCH",
+                    "Downloaded APK checksum verification failed. Please retry download.",
+                    null
+                )
+                return
+            }
         }
 
         // Parse archive with Android's PackageManager before handing to system installer
@@ -456,6 +488,30 @@ class MainActivity : FlutterActivity() {
             result.error(
                 "PACKAGE_MISMATCH",
                 "Update APK package (${archiveInfo.packageName}) does not match installed app ($packageName).",
+                null
+            )
+            return
+        }
+
+        val apkVersionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            archiveInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            archiveInfo.versionCode.toLong()
+        }
+        val installedCode = (readAppVersionInfo()["versionCode"] as? Long) ?: 0L
+        if (apkVersionCode < installedCode) {
+            result.error(
+                "DOWNGRADE_BLOCKED",
+                "Downloaded APK build ($apkVersionCode) is older than installed build ($installedCode).",
+                null
+            )
+            return
+        }
+        if (expectedVersionCode != null && expectedVersionCode > 0 && apkVersionCode < expectedVersionCode) {
+            result.error(
+                "VERSION_MISMATCH",
+                "Downloaded APK build ($apkVersionCode) does not match expected release ($expectedVersionCode).",
                 null
             )
             return

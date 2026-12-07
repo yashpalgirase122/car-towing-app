@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'core/app_theme.dart';
@@ -23,24 +24,57 @@ class CarTowingApp extends StatefulWidget {
   State<CarTowingApp> createState() => _CarTowingAppState();
 }
 
-class _CarTowingAppState extends State<CarTowingApp> {
+class _CarTowingAppState extends State<CarTowingApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _booting = true;
-  bool _updateCheckScheduled = false;
+  bool _showingUpdatePrompt = false;
+  Timer? _periodicUpdateTimer;
   SessionContext? _session;
   String? _bootError;
 
-  void _triggerStartupUpdateCheck() {
-    if (_updateCheckScheduled) return;
-    _updateCheckScheduled = true;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _periodicUpdateTimer = Timer.periodic(
+      const Duration(minutes: 30),
+      (_) => _checkForAppUpdate(forcePeriodic: true),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForAppUpdate());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _periodicUpdateTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkForAppUpdate();
+    }
+  }
+
+  void _checkForAppUpdate({bool forcePeriodic = false}) {
+    if (_showingUpdatePrompt) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final result = await AppUpdateService.instance.checkForUpdate();
+      if (_showingUpdatePrompt) return;
+      final result = await AppUpdateService.instance.checkForUpdate(
+        forcePeriodic: forcePeriodic,
+      );
       final navContext = _navigatorKey.currentContext;
       if (!mounted || navContext == null || !navContext.mounted || result == null) {
         return;
       }
       if (result.updateAvailable && result.shouldShowPrompt) {
-        await AppUpdateDialog.show(navContext, result: result);
+        _showingUpdatePrompt = true;
+        try {
+          await AppUpdateDialog.show(navContext, result: result);
+        } finally {
+          _showingUpdatePrompt = false;
+        }
       }
     });
   }
@@ -55,7 +89,7 @@ class _CarTowingAppState extends State<CarTowingApp> {
       ctx.profile,
       driver: ctx.driver,
     );
-    _triggerStartupUpdateCheck();
+    _checkForAppUpdate();
   }
 
   void _handleUnauthenticated([String? error]) {
@@ -65,7 +99,7 @@ class _CarTowingAppState extends State<CarTowingApp> {
       _session = null;
       _bootError = error;
     });
-    _triggerStartupUpdateCheck();
+    _checkForAppUpdate();
   }
 
   void _handleProfileUpdated(UserProfile updated) {

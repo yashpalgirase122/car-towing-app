@@ -196,7 +196,11 @@ class NativeBridge {
     }
   }
 
-  static Future<void> verifyAndInstallApk(String filePath) async {
+  static Future<void> verifyAndInstallApk(
+    String filePath, {
+    int? expectedVersionCode,
+    String? expectedSha256,
+  }) async {
     if (!Platform.isAndroid) {
       throw const ApkInstallException(
         'UNSUPPORTED_PLATFORM',
@@ -206,7 +210,13 @@ class NativeBridge {
     try {
       await _updaterChannel.invokeMethod<bool>(
         'verifyAndInstallApk',
-        {'filePath': filePath},
+        {
+          'filePath': filePath,
+          if (expectedVersionCode != null)
+            'expectedVersionCode': expectedVersionCode,
+          if (expectedSha256 != null && expectedSha256.trim().isNotEmpty)
+            'expectedSha256': expectedSha256.trim().toLowerCase(),
+        },
       );
     } on PlatformException catch (ex) {
       throw ApkInstallException(
