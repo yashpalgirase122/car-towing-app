@@ -53,10 +53,7 @@ serve(async (req) => {
     if (qErr || !quote) {
       return jsonResponse({ error: 'Booking quote not found.' }, 404);
     }
-    if (quote.payment_method !== 'cash') {
-      return jsonResponse({ error: 'Quote is configured for online payment, not Cash.' }, 400);
-    }
-    if (quote.quote_status === 'consumed' && quote.booking_id) {
+    if (quote.booking_id && quote.quote_status === 'consumed') {
       const booking = await finalizeBookingFromQuote(adminClient, quote, null);
       return jsonResponse({ booking, quote });
     }
@@ -72,9 +69,23 @@ serve(async (req) => {
       return jsonResponse({ error: 'Your fare quote has expired. Please recalculate your quote.' }, 410);
     }
 
+    const { data: existingPay } = await adminClient
+      .from('payments')
+      .select('*')
+      .eq('quote_id', quote.id)
+      .maybeSingle();
+
+    if (existingPay && existingPay.payment_method === 'razorpay') {
+      return jsonResponse({ error: 'Online Razorpay payment was already initiated for this quote.' }, 409);
+    }
+
     const { data: lockedQuote, error: acceptErr } = await adminClient
       .from('booking_price_quotes')
-      .update({ quote_status: 'accepted', accepted_at: new Date().toISOString() })
+      .update({
+        payment_method: 'cash',
+        quote_status: 'accepted',
+        accepted_at: new Date().toISOString(),
+      })
       .eq('id', quote.id)
       .in('quote_status', ['pending_acceptance', 'accepted'])
       .select('*')
@@ -83,12 +94,6 @@ serve(async (req) => {
     if (acceptErr || !lockedQuote) {
       return jsonResponse({ error: 'Unable to lock quote for booking creation.' }, 409);
     }
-
-    const { data: existingPay } = await adminClient
-      .from('payments')
-      .select('*')
-      .eq('quote_id', lockedQuote.id)
-      .maybeSingle();
 
     let paymentRow = existingPay;
     if (!paymentRow) {

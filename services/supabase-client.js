@@ -545,15 +545,29 @@
     return (data || []).map((row) => adapter.services.fromRow(row));
   }
 
+  async function fetchActiveServicePricing() {
+    const client = getClient();
+    if (!client) return [];
+    const { data, error } = await client
+      .from('service_pricing')
+      .select('*')
+      .eq('is_active', true)
+      .order('effective_from', { ascending: false });
+    if (error) return [];
+    const adapter = getAdapter();
+    return (data || []).map((r) => adapter.servicePricing.fromRow(r));
+  }
+
   async function fetchCustomerData(userId) {
     const client = getClient();
     const adapter = getAdapter();
 
-    const [services, bookingsRes] = await Promise.all([
+    const [services, pricing, bookingsRes] = await Promise.all([
       fetchServices(),
+      fetchActiveServicePricing(),
       client
         .from('bookings')
-        .select('id, booking_code, customer_id, driver_id, service_id, service, pickup_location, drop_location, vehicle_type, car_model, estimated_distance, status, created_at, updated_at')
+        .select('*')
         .eq('customer_id', userId)
         .order('created_at', { ascending: false }),
     ]);
@@ -622,7 +636,7 @@
       };
     });
 
-    return { services, bookings };
+    return { services, pricing, bookings };
   }
 
   async function fetchPaymentCapabilities() {
@@ -661,6 +675,21 @@
       razorpay_payment_id,
       razorpay_signature,
     });
+  }
+
+  async function createBookingWithBill({ serviceId, vehicleType, carModel, pickup, drop, distance = null, paymentMethod = 'CASH' }) {
+    const client = getClient();
+    const { data, error } = await client.rpc('create_booking_with_bill', {
+      p_service_id: serviceId,
+      p_vehicle_type: vehicleType,
+      p_car_model: carModel,
+      p_pickup_location: pickup,
+      p_drop_location: drop,
+      p_estimated_distance: distance || null,
+      p_payment_method: String(paymentMethod || 'CASH').trim().toUpperCase(),
+    });
+    if (error) throw error;
+    return getAdapter().bookings.fromRow(data);
   }
 
   async function createBooking({ customerId, serviceId, service, pickup, drop, vehicleType, carModel, distance = null }) {
@@ -724,7 +753,7 @@
     const [bookingsRes, rejRes] = await Promise.all([
       client
         .from('bookings')
-        .select('id, booking_code, customer_id, driver_id, service_id, service, pickup_location, drop_location, vehicle_type, car_model, estimated_distance, status, created_at, updated_at')
+        .select('*')
         .order('created_at', { ascending: false }),
       client
         .from('booking_driver_rejections')
@@ -931,7 +960,7 @@
       client.from('profiles').select('id, full_name, phone, email, role, account_status, created_at').order('created_at', { ascending: false }),
       client.from('drivers').select('id, user_id, city, vehicle_type, vehicle_number, vehicle_capacity, photo_url, availability_status, verification_status, created_at').order('created_at', { ascending: false }),
       client.from('services').select('id, service_name, description, eta_label, is_active, created_at').order('created_at', { ascending: true }),
-      client.from('bookings').select('id, booking_code, customer_id, driver_id, service_id, service, pickup_location, drop_location, vehicle_type, car_model, estimated_distance, status, created_at, updated_at').order('created_at', { ascending: false }),
+      client.from('bookings').select('*').order('created_at', { ascending: false }),
       client.from('booking_status_history').select('id, booking_id, previous_status, new_status, changed_by, changed_by_role, note, changed_at').order('changed_at', { ascending: true }),
       client.from('booking_driver_rejections').select('id, booking_id, driver_id, rejection_reason, rejected_at').order('rejected_at', { ascending: false }),
     ]);
@@ -1207,12 +1236,14 @@
     sendPasswordReset,
     signOut,
     fetchServices,
+    fetchActiveServicePricing,
     fetchCustomerData,
     fetchPaymentCapabilities,
     calculateBookingQuote,
     confirmCashBooking,
     createRazorpayOrder,
     verifyRazorpayPayment,
+    createBookingWithBill,
     createBooking,
     cancelBooking,
     updateCustomerProfile,

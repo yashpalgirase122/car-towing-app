@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { dispatchNewBookingPush } from './fcm-v1.ts';
 import { validateRazorpayTestCredentials } from './pricing-core.ts';
 
 export const CORS_HEADERS: Record<string, string> = {
@@ -29,6 +30,19 @@ export function getServiceSupabaseClient(): SupabaseClient {
     throw new Error('Backend service configuration is missing.');
   }
   return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export function getUserSupabaseClient(req: Request): SupabaseClient {
+  const url = Deno.env.get('SUPABASE_URL') || '';
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
+  const authHeader = req.headers.get('Authorization') || '';
+  if (!url || !anonKey) {
+    throw new Error('Supabase anon configuration is missing.');
+  }
+  return createClient(url, anonKey, {
+    global: { headers: { Authorization: authHeader } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -75,6 +89,37 @@ export function getRazorpayTestEnv(requireWebhook = false) {
     webhookSecret: Deno.env.get('RAZORPAY_WEBHOOK_SECRET'),
     requireWebhook,
   });
+}
+
+export function isRouteEnvEnabled(): boolean {
+  return String(Deno.env.get('RAZORPAY_ROUTE_ENABLED') || '').trim().toLowerCase() === 'true';
+}
+
+export async function appendFinancialAudit(
+  adminClient: SupabaseClient,
+  entry: {
+    eventCategory: 'pricing' | 'payment' | 'commission' | 'linked_account' | 'transfer' | 'refund' | 'reversal' | 'settlement';
+    entityType: string;
+    entityId?: string | null;
+    actorId?: string | null;
+    actorRole?: string | null;
+    summary: string;
+    metadata?: Record<string, unknown>;
+  },
+) {
+  try {
+    await adminClient.from('financial_audit_log').insert({
+      event_category: entry.eventCategory,
+      entity_type: entry.entityType,
+      entity_id: entry.entityId || null,
+      actor_id: entry.actorId || null,
+      actor_role: entry.actorRole || null,
+      summary: entry.summary,
+      metadata: entry.metadata || {},
+    });
+  } catch {
+    // Audit logging is best-effort for backward schema compatibility
+  }
 }
 
 export async function fetchTrustedOsrmRoute(
@@ -170,6 +215,12 @@ export async function finalizeBookingFromQuote(
         updated_at: new Date().toISOString(),
       })
       .eq('id', paymentId);
+  }
+
+  try {
+    await dispatchNewBookingPush(adminClient, String(insertedBooking.id));
+  } catch {
+    // Push notification errors must never abort confirmed booking creation
   }
 
   return insertedBooking;

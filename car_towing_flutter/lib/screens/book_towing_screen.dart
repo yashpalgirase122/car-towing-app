@@ -5,23 +5,30 @@ import '../models/app_models.dart';
 import '../services/location_service.dart';
 import '../services/native_bridge.dart';
 import '../services/supabase_service.dart';
+import '../widgets/brand_widgets.dart';
 import '../widgets/osm_interactive_map.dart';
 
 class BookTowingScreen extends StatefulWidget {
   const BookTowingScreen({
     super.key,
     required this.customerId,
+    this.customerEmail = '',
+    this.customerPhone = '',
     required this.services,
     required this.pricing,
     required this.settings,
+    this.paymentCapabilities,
     required this.initialService,
     required this.onBookingCreated,
   });
 
   final String customerId;
+  final String customerEmail;
+  final String customerPhone;
   final List<TowingServiceItem> services;
   final List<ServicePricingItem> pricing;
   final PlatformSettingsConfig settings;
+  final PaymentCapabilities? paymentCapabilities;
   final String initialService;
   final Future<void> Function() onBookingCreated;
 
@@ -36,24 +43,31 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
   final _carModelCtrl = TextEditingController();
 
   late String _selectedService;
-  String _vehicleType = 'Car';
+  String _vehicleType = 'Hatchback';
+  String? _selectedPaymentMethod; // null until selected: 'CASH' | 'ONLINE'
   String _activePinMode = 'pickup'; // 'pickup' | 'drop'
 
   LatLngPoint? _gpsCoords;
   LatLngPoint? _pickupCoords;
   LatLngPoint? _dropCoords;
   RouteSummary? _routeSummary;
-  BookingPriceQuote? _activeQuote;
-  bool _quoteAccepted = false;
 
   bool _locatingGps = false;
   bool _searchingAddress = false;
-  bool _calculatingQuote = false;
   bool _submitting = false;
 
   String? _pickupZoneMsg;
   bool _pickupZoneAllowed = false;
   String? _errorMsg;
+
+  static const List<String> _towingVehicleTypes = [
+    'Two Wheeler',
+    'Three Wheeler',
+    'Hatchback',
+    'Sedan',
+    'SUV',
+    'Commercial vehicle',
+  ];
 
   @override
   void initState() {
@@ -79,21 +93,19 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
   }
 
   void _invalidateQuote() {
-    _activeQuote = null;
-    _quoteAccepted = false;
+    _selectedPaymentMethod = null;
   }
 
-  String _vehicleCategoryCode() {
-    if (_vehicleType == 'SUV') return 'suv';
-    if (_vehicleType == 'Commercial vehicle') return 'commercial';
-    return 'car';
-  }
-
-  ServicePricingItem? _matchingRate(String serviceId) {
-    final cat = _vehicleCategoryCode();
-    return widget.pricing
-        .where((p) => p.serviceId == serviceId && p.vehicleCategory == cat)
-        .firstOrNull;
+  ServicePricingItem? _matchingRate(
+    String serviceId,
+    String serviceName,
+  ) {
+    return ServicePricingItem.findActivePriceForSelection(
+      widget.pricing,
+      serviceId: serviceId,
+      serviceName: serviceName,
+      vehicleType: _vehicleType,
+    );
   }
 
   Future<void> _setPickupPoint(LatLngPoint coords, {String? addressLabel}) async {
@@ -140,15 +152,23 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
     await _tryComputeRoute();
   }
 
-  Future<void> _tryComputeRoute() async {
-    if (_pickupCoords == null || _dropCoords == null) return;
+  Future<bool> _tryComputeRoute() async {
+    if (_pickupCoords == null || _dropCoords == null) return false;
     try {
       final route = await LocationService.instance
           .fetchOsrmRoute(_pickupCoords!, _dropCoords!);
-      if (!mounted) return;
-      setState(() => _routeSummary = route);
+      if (!mounted) return false;
+      setState(() {
+        _routeSummary = route;
+      });
+      return true;
     } catch (_) {
-      if (mounted) setState(() => _routeSummary = null);
+      if (mounted) {
+        setState(() {
+          _routeSummary = null;
+        });
+      }
+      return false;
     }
   }
 
@@ -193,7 +213,7 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
     }
   }
 
-  Future<void> _calculateQuoteOrSubmit() async {
+  Future<void> _confirmBookingWithSelection() async {
     setState(() => _errorMsg = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
@@ -211,76 +231,30 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
           'Please verify your drop location using search or tapping Drop (D) on the map.');
       return;
     }
-    if (!widget.settings.cashEnabled) {
-      setState(() => _errorMsg =
-          'Cash booking is currently disabled and online payment is not enabled in this build.');
-      return;
-    }
 
     final matchedSvc = widget.services
         .where((s) => s.serviceName == _selectedService)
         .firstOrNull;
     if (matchedSvc == null) {
-      setState(() => _errorMsg = 'Selected towing service is unavailable.');
+      setState(() => _errorMsg = 'Selected service is unavailable.');
       return;
     }
 
-    setState(() => _calculatingQuote = true);
-    try {
-      final quote = await SupabaseService.instance.calculateBookingQuote(
-        serviceId: matchedSvc.id,
-        serviceName: matchedSvc.serviceName,
-        vehicleCategory: _vehicleCategoryCode(),
-        vehicleTypeLabel: _vehicleType,
-        carModel: _carModelCtrl.text,
-        pickupAddress: _pickupCtrl.text,
-        dropAddress: _dropCtrl.text,
-        pickupLat: _pickupCoords!.lat,
-        pickupLng: _pickupCoords!.lng,
-        dropLat: _dropCoords!.lat,
-        dropLng: _dropCoords!.lng,
-      );
-      if (!mounted) return;
-      setState(() {
-        _activeQuote = quote;
-        _quoteAccepted = true;
-      });
-    } catch (err) {
-      if (!mounted) return;
-      final friendly = SupabaseService.instance.friendlyError(err);
-      // Graceful fallback ONLY when Edge Function is not deployed yet (404),
-      // while never bypassing PRICING_NOT_CONFIGURED or service-area rejections.
-      if (friendly.contains('(404)') || friendly.toLowerCase().contains('not found')) {
-        await _createLegacyPendingBooking(matchedSvc);
-      } else {
-        setState(() => _errorMsg = friendly);
-      }
-    } finally {
-      if (mounted) setState(() => _calculatingQuote = false);
+    final liveRate = _matchingRate(matchedSvc.id, matchedSvc.serviceName);
+    if (liveRate == null || liveRate.baseFarePaise <= 0) {
+      setState(() => _errorMsg =
+          'Price is not configured yet for ${matchedSvc.serviceName} ($_vehicleType). Please try another service or contact Admin.');
+      return;
     }
-  }
 
-  Future<void> _confirmQuotedCashBooking() async {
-    final q = _activeQuote;
-    if (q == null || !_quoteAccepted) return;
-    setState(() {
-      _submitting = true;
-      _errorMsg = null;
-    });
-    try {
-      final created = await SupabaseService.instance.confirmCashBooking(q.id);
-      if (!mounted) return;
-      _resetAfterSuccess(created);
-      await widget.onBookingCreated();
-    } catch (err) {
-      if (!mounted) return;
-      setState(() => _errorMsg = SupabaseService.instance.friendlyError(err));
-    } finally {
-      if (mounted) setState(() => _submitting = false);
+    final method = _selectedPaymentMethod;
+    if (method != 'CASH' && method != 'ONLINE') {
+      setState(() =>
+          _errorMsg = 'Please select Cash or Online payment before confirming.');
+      return;
     }
-  }
+    if (_submitting) return;
 
-  Future<void> _createLegacyPendingBooking(TowingServiceItem matchedSvc) async {
     setState(() => _submitting = true);
     try {
       final pickupText = LocationService.formatLocationWithCoords(
@@ -291,15 +265,16 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
         _dropCtrl.text,
         _dropCoords,
       );
-      final created = await SupabaseService.instance.createBooking(
-        customerId: widget.customerId,
+
+      final created = await SupabaseService.instance.createBookingWithBill(
         serviceId: matchedSvc.id,
-        service: matchedSvc.serviceName,
-        pickupLocation: pickupText,
-        dropLocation: dropText,
+        serviceName: matchedSvc.serviceName,
         vehicleType: _vehicleType,
         carModel: _carModelCtrl.text,
+        pickupLocation: pickupText,
+        dropLocation: dropText,
         estimatedDistance: _routeSummary?.combinedText,
+        paymentMethod: method!,
       );
       if (!mounted) return;
       _resetAfterSuccess(created);
@@ -323,7 +298,11 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
     _pickupZoneAllowed = false;
     _invalidateQuote();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Booking ${created.displayCode} confirmed')),
+      SnackBar(
+        content: Text(
+          'Booking ${created.displayCode} confirmed (${created.displayPaymentMethod ?? 'PENDING'})',
+        ),
+      ),
     );
   }
 
@@ -338,7 +317,15 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
     final matchedSvc = widget.services
         .where((s) => s.serviceName == currentService)
         .firstOrNull;
-    final liveRate = matchedSvc != null ? _matchingRate(matchedSvc.id) : null;
+    final isTowingService = currentService.toLowerCase().contains('towing');
+    final liveRate = matchedSvc != null
+        ? _matchingRate(matchedSvc.id, matchedSvc.serviceName)
+        : null;
+    final totalBillPaise = liveRate != null
+        ? (liveRate.minimumFarePaise > liveRate.baseFarePaise
+            ? liveRate.minimumFarePaise
+            : liveRate.baseFarePaise)
+        : null;
 
     return Scaffold(
       backgroundColor: AppColors.surfaceBg,
@@ -508,17 +495,36 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
                     ],
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      initialValue: _vehicleType,
+                      initialValue: currentService,
                       decoration: const InputDecoration(
-                        labelText: 'Vehicle Category *',
+                        labelText: 'Service Type *',
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'Car', child: Text('Car')),
-                        DropdownMenuItem(value: 'SUV', child: Text('SUV')),
-                        DropdownMenuItem(
-                          value: 'Commercial vehicle',
-                          child: Text('Commercial vehicle'),
-                        ),
+                      items: [
+                        for (final name in serviceOptions)
+                          DropdownMenuItem(value: name, child: Text(name)),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() {
+                            _selectedService = v;
+                            _invalidateQuote();
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: _towingVehicleTypes.contains(_vehicleType)
+                          ? _vehicleType
+                          : _towingVehicleTypes.first,
+                      decoration: InputDecoration(
+                        labelText: isTowingService
+                            ? 'Towing Vehicle Type *'
+                            : 'Vehicle Type *',
+                      ),
+                      items: [
+                        for (final vt in _towingVehicleTypes)
+                          DropdownMenuItem(value: vt, child: Text(vt)),
                       ],
                       onChanged: (v) {
                         if (v != null) {
@@ -540,65 +546,21 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
                           ? 'Enter vehicle model'
                           : null,
                     ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: currentService,
-                      decoration: const InputDecoration(
-                        labelText: 'Service Type *',
-                      ),
-                      items: [
-                        for (final name in serviceOptions)
-                          DropdownMenuItem(value: name, child: Text(name)),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          setState(() {
-                            _selectedService = v;
-                            _invalidateQuote();
-                          });
-                        }
-                      },
-                    ),
-                    if (liveRate != null) ...[
-                      const SizedBox(height: 10),
-                      Text(
-                        'Live Rate: ${ServicePricingItem.formatInr(liveRate.baseFarePaise)} base (incl. ${liveRate.includedDistanceKm} km) + ${ServicePricingItem.formatInr(liveRate.extraPerKmPaise)}/km',
-                        style: const TextStyle(
-                          color: AppColors.navy900,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Text(
-                        widget.settings.cashEnabled
-                            ? 'Payment Method: Cash after service completion (Online Razorpay is disabled in this mobile release).'
-                            : 'Cash payment is currently paused by administrator.',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                    if (liveRate == null || totalBillPaise == null)
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.dangerBg,
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    if (_activeQuote == null)
-                      FilledButton(
-                        onPressed: (_calculatingQuote || _submitting)
-                            ? null
-                            : _calculateQuoteOrSubmit,
                         child: Text(
-                          _calculatingQuote
-                              ? 'Calculating Verified Fare...'
-                              : 'Calculate Fare & Continue',
+                          'Price is not configured yet for $currentService${isTowingService ? ' ($_vehicleType)' : ''}. Please ask Admin to set its fixed price in the Admin Panel.',
+                          style: const TextStyle(
+                            color: AppColors.dangerText,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                          ),
                         ),
                       )
                     else ...[
@@ -614,26 +576,35 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Customer Bill',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.navy900,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                StatusPill(label: 'v${liveRate.versionNumber}'),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text('Service Name: $currentService'),
+                            if (isTowingService)
+                              Text('Vehicle Type: $_vehicleType'),
+                            const Divider(height: 16),
                             Text(
-                              'Verified Quote • ${_activeQuote!.distanceKmLabel}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.navy900,
-                              ),
+                              'Service Price: ${ServicePricingItem.formatInr(liveRate.baseFarePaise)}',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Base (${_activeQuote!.includedDistanceKm} km): ${ServicePricingItem.formatInr(_activeQuote!.baseFarePaise)}',
-                            ),
-                            if (_activeQuote!.extraDistanceChargePaise > 0)
-                              Text(
-                                'Extra Distance: ${ServicePricingItem.formatInr(_activeQuote!.extraDistanceChargePaise)}',
-                              ),
-                            const Divider(height: 16),
-                            Text(
-                              'Total Payable (Cash): ${ServicePricingItem.formatInr(_activeQuote!.totalAmountPaise)}',
+                              'Total Amount: ${ServicePricingItem.formatInr(totalBillPaise)}',
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w800,
                                 color: AppColors.orange600,
                               ),
@@ -642,12 +613,80 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Select Payment Method *',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                                color: AppColors.navy900,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            RadioGroup<String>(
+                              groupValue: _selectedPaymentMethod,
+                              onChanged: _submitting
+                                  ? (_) {}
+                                  : (val) => setState(
+                                      () => _selectedPaymentMethod = val),
+                              child: const Column(
+                                children: [
+                                  RadioListTile<String>(
+                                    contentPadding: EdgeInsets.zero,
+                                    value: 'CASH',
+                                    title: Text(
+                                      'Cash',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Booking selection only (NOT_PAID until collected).',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                  RadioListTile<String>(
+                                    contentPadding: EdgeInsets.zero,
+                                    value: 'ONLINE',
+                                    title: Text(
+                                      'Online',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      'Selection only (PAYMENT_PENDING — gateway payment not active yet).',
+                                      style: TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       FilledButton(
-                        onPressed: _submitting ? null : _confirmQuotedCashBooking,
+                        onPressed: (_submitting || _selectedPaymentMethod == null)
+                            ? null
+                            : _confirmBookingWithSelection,
                         child: Text(
                           _submitting
                               ? 'Confirming Booking...'
-                              : 'Confirm Cash Booking',
+                              : _selectedPaymentMethod == null
+                                  ? 'Select Cash or Online to Confirm'
+                                  : 'Confirm Booking (${ServicePricingItem.formatInr(totalBillPaise)} • $_selectedPaymentMethod)',
                         ),
                       ),
                     ],

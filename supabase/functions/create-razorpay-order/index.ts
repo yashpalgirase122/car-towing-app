@@ -66,9 +66,6 @@ serve(async (req) => {
     if (qErr || !quote) {
       return jsonResponse({ error: 'Fare quote not found.' }, 404);
     }
-    if (quote.payment_method !== 'razorpay') {
-      return jsonResponse({ error: 'This quote is set for Cash payment, not Razorpay Online.' }, 400);
-    }
     if (!['pending_acceptance', 'accepted'].includes(quote.quote_status)) {
       return jsonResponse({ error: 'This fare quote has already been used or cancelled.' }, 409);
     }
@@ -81,22 +78,27 @@ serve(async (req) => {
       return jsonResponse({ error: 'Your fare quote expired. Please recalculate before paying.' }, 410);
     }
 
-    // Mark explicit customer acceptance timestamp
-    await adminClient
-      .from('booking_price_quotes')
-      .update({
-        quote_status: 'accepted',
-        accepted_at: quote.accepted_at || new Date().toISOString(),
-      })
-      .eq('id', quote.id)
-      .in('quote_status', ['pending_acceptance', 'accepted']);
-
-    // Idempotency: reuse active unpaid order for same quote if present
+    // Check existing payment first (never convert an already-confirmed cash booking into Razorpay)
     const { data: existingPay } = await adminClient
       .from('payments')
       .select('*')
       .eq('quote_id', quote.id)
       .maybeSingle();
+
+    if (existingPay?.payment_method === 'cash') {
+      return jsonResponse({ error: 'This quote was already confirmed as Cash booking.', code: 'ALREADY_CONFIRMED_CASH' }, 409);
+    }
+
+    // Bind payment_method = 'razorpay' & mark explicit customer acceptance timestamp
+    await adminClient
+      .from('booking_price_quotes')
+      .update({
+        payment_method: 'razorpay',
+        quote_status: 'accepted',
+        accepted_at: quote.accepted_at || new Date().toISOString(),
+      })
+      .eq('id', quote.id)
+      .in('quote_status', ['pending_acceptance', 'accepted']);
 
     if (existingPay) {
       if (existingPay.payment_status === 'captured') {

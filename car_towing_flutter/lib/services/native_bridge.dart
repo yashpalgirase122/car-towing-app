@@ -57,6 +57,8 @@ class NativeBridge {
       MethodChannel('com.cartowing.app/location');
   static const MethodChannel _updaterChannel =
       MethodChannel('com.cartowing.app/updater');
+  static const MethodChannel _razorpayChannel =
+      MethodChannel('com.cartowing.app/razorpay');
 
   static final Map<String, String> _memoryFallback = {};
 
@@ -210,6 +212,53 @@ class NativeBridge {
       throw ApkInstallException(
         ex.code,
         ex.message ?? 'Unable to launch Android package installer.',
+      );
+    }
+  }
+
+  static Future<Map<String, String>> openRazorpayTestCheckout({
+    required String keyId,
+    required String orderId,
+    required int amountPaise,
+    required String description,
+    String? email,
+    String? phone,
+  }) async {
+    if (!keyId.startsWith('rzp_test_')) {
+      throw const ApkInstallException(
+        'LIVE_KEY_BLOCKED',
+        'Only Razorpay Test Mode (rzp_test_) is enabled.',
+      );
+    }
+    try {
+      final res = await _razorpayChannel.invokeMapMethod<String, dynamic>(
+        'openCheckout',
+        {
+          'keyId': keyId,
+          'orderId': orderId,
+          'amountPaise': amountPaise,
+          'description': description,
+          'email': email ?? '',
+          'phone': phone ?? '',
+        },
+      );
+      if (res == null) {
+        throw const ApkInstallException('PAYMENT_CANCELLED', 'Payment cancelled.');
+      }
+      return {
+        'razorpay_payment_id': (res['razorpay_payment_id'] ?? '').toString(),
+        'razorpay_order_id': (res['razorpay_order_id'] ?? '').toString(),
+        'razorpay_signature': (res['razorpay_signature'] ?? '').toString(),
+      };
+    } on PlatformException catch (ex) {
+      throw ApkInstallException(
+        ex.code,
+        ex.message ?? 'Payment checkout failed.',
+      );
+    } on MissingPluginException {
+      throw const ApkInstallException(
+        'UNSUPPORTED_PLATFORM',
+        'In-app Razorpay checkout is supported on Android builds.',
       );
     }
   }

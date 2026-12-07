@@ -8,6 +8,7 @@ import 'screens/customer_dashboard_screen.dart';
 import 'screens/driver_dashboard_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/app_update_service.dart';
+import 'services/push_notification_service.dart';
 import 'widgets/update_dialog.dart';
 
 void main() {
@@ -50,10 +51,15 @@ class _CarTowingAppState extends State<CarTowingApp> {
       _session = ctx;
       _bootError = null;
     });
+    PushNotificationService.instance.initializeForSession(
+      ctx.profile,
+      driver: ctx.driver,
+    );
     _triggerStartupUpdateCheck();
   }
 
   void _handleUnauthenticated([String? error]) {
+    PushNotificationService.instance.clearSessionToken();
     setState(() {
       _booting = false;
       _session = null;

@@ -4,6 +4,7 @@ import '../core/app_theme.dart';
 import '../models/app_models.dart';
 import '../services/supabase_service.dart';
 import '../widgets/brand_widgets.dart';
+import '../widgets/customer_bill_sheet.dart';
 
 class DriverRequestsScreen extends StatefulWidget {
   const DriverRequestsScreen({
@@ -186,7 +187,54 @@ class _DriverRequestsScreenState extends State<DriverRequestsScreen> {
                                       fontSize: 12.5,
                                     ),
                                   ),
-                                  const SizedBox(height: 12),
+                                  if (req.displayBillTotalPaise != null ||
+                                      req.displayPaymentMethod != null) ...[
+                                    const SizedBox(height: 8),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF6F7FB),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                            color: AppColors.border),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Service Price: ${req.displayServicePricePaise != null ? ServicePricingItem.formatInr(req.displayServicePricePaise!) : '-'} • Total Bill: ${req.displayBillTotalPaise != null ? ServicePricingItem.formatInr(req.displayBillTotalPaise!) : '-'}',
+                                            style: const TextStyle(
+                                              color: AppColors.navy900,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 12.5,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            'Payment Method: ${req.displayPaymentMethod ?? '-'} • Payment Status: ${req.displayPaymentStatusLabel}',
+                                            style: const TextStyle(
+                                              color: AppColors.textMuted,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  OutlinedButton.icon(
+                                    onPressed: () =>
+                                        CustomerBillSheet.show(context, req),
+                                    icon: const Icon(
+                                      Icons.receipt_long_outlined,
+                                      size: 16,
+                                    ),
+                                    label: const Text('View Customer Bill'),
+                                  ),
+                                  const SizedBox(height: 10),
                                   Row(
                                     children: [
                                       Expanded(

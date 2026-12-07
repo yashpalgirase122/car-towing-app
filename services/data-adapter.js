@@ -157,6 +157,11 @@
           carModel: row.car_model,
           distance: row.estimated_distance || null,
           status: row.status,
+          servicePricePaise: row.service_price_paise ?? null,
+          totalBillPaise: row.total_bill_paise ?? null,
+          paymentMethod: row.payment_method || null,
+          paymentStatus: row.payment_status || null,
+          billSnapshot: row.bill_snapshot || null,
           time: row.created_at,
           updatedAt: row.updated_at || null,
         };

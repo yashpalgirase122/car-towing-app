@@ -4,6 +4,7 @@ import '../core/app_theme.dart';
 import '../models/app_models.dart';
 import '../services/supabase_service.dart';
 import '../widgets/brand_widgets.dart';
+import '../widgets/customer_bill_sheet.dart';
 
 class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({
@@ -149,15 +150,29 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                                   ),
                                 ),
                               ],
-                              if (b.quote != null) ...[
+                              if (b.displayBillTotalPaise != null ||
+                                  b.displayPaymentMethod != null) ...[
                                 const SizedBox(height: 6),
-                                Text(
-                                  'Fare: ${ServicePricingItem.formatInr(b.quote!.totalAmountPaise)} (${b.payment?.paymentStatus ?? b.quote!.paymentMethod})',
-                                  style: const TextStyle(
-                                    color: AppColors.navy900,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Bill: ${b.displayBillTotalPaise != null ? ServicePricingItem.formatInr(b.displayBillTotalPaise!) : '-'} (${b.displayPaymentMethod ?? '-'} • ${b.rawPaymentStatus})',
+                                        style: const TextStyle(
+                                          color: AppColors.navy900,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: () =>
+                                          CustomerBillSheet.show(context, b),
+                                      child: const Text('View Bill'),
+                                    ),
+                                  ],
                                 ),
                               ] else if (b.estimatedDistance != null) ...[
                                 const SizedBox(height: 4),

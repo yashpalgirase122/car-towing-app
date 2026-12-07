@@ -130,13 +130,19 @@ serve(async (req) => {
       );
     }
 
-    // 3. Mark captured idempotently and create Pending booking once
+    // 3. Mark captured idempotently and record gateway fee/tax transparency (never deducted from driver 75%)
+    const feePaise = Math.max(0, Math.round(Number(rzpPayment.fee || 0)));
+    const taxPaise = Math.max(0, Math.round(Number(rzpPayment.tax || 0)));
     const { data: updatedPay, error: updErr } = await adminClient
       .from('payments')
       .update({
         razorpay_payment_id: paymentId,
         razorpay_signature_verified: true,
         payment_status: 'captured',
+        gateway_fee_paise: feePaise,
+        gateway_tax_paise: taxPaise,
+        net_gateway_settlement_paise: Number(quoteRow.total_amount_paise) - feePaise,
+        razorpay_payment_method: rzpPayment.method ? String(rzpPayment.method) : null,
         failure_reason: null,
         updated_at: new Date().toISOString(),
       })

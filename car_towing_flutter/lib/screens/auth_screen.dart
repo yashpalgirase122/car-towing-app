@@ -34,6 +34,7 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _isBusy = false;
   String _vehicleType = 'Flatbed Tow Truck';
   String _vehicleCapacity = 'Up to 4.5 Tons (SUV / Pickup)';
+  bool _driverKycConsent = false;
   String? _errorText;
   String? _infoText;
 
@@ -72,6 +73,13 @@ class _AuthScreenState extends State<AuthScreen> {
     });
 
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_isSignUp && _selectedRole == 'driver' && !_driverKycConsent) {
+      setState(() {
+        _errorText =
+            'Please accept the identity & payout verification consent to register as a Driver Partner.';
+      });
+      return;
+    }
 
     setState(() => _isBusy = true);
     try {
@@ -86,6 +94,8 @@ class _AuthScreenState extends State<AuthScreen> {
           vehicleType: _selectedRole == 'driver' ? _vehicleType : null,
           vehiclePlate: _selectedRole == 'driver' ? _plateCtrl.text : null,
           vehicleCapacity: _selectedRole == 'driver' ? _vehicleCapacity : null,
+          kycConsentAccepted:
+              _selectedRole == 'driver' ? _driverKycConsent : false,
         );
 
         if (!mounted) return;
@@ -391,6 +401,22 @@ class _AuthScreenState extends State<AuthScreen> {
                                   onChanged: (v) {
                                     if (v != null) setState(() => _vehicleCapacity = v);
                                   },
+                                ),
+                                const SizedBox(height: 10),
+                                CheckboxListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  value: _driverKycConsent,
+                                  title: const Text(
+                                    'I consent to identity verification & bank/UPI payout onboarding for CAR TOWING APP.',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                  onChanged: _isBusy
+                                      ? null
+                                      : (v) => setState(
+                                            () => _driverKycConsent = v == true,
+                                          ),
                                 ),
                               ],
                               const SizedBox(height: 20),

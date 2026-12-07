@@ -237,6 +237,9 @@ class SupabaseService {
       if (code == '23505') {
         return 'A record with this identifier already exists.';
       }
+      if (code == 'pgrst202' || msg.contains('create_booking_with_bill')) {
+        return 'Database migration 202612070001 has not been applied on Supabase yet. Please run supabase/migrations/202612070001_fixed_service_pricing_and_ui_payment_selection.sql in Supabase SQL Editor.';
+      }
       if ((error.statusCode ?? 0) >= 500 ||
           msg.contains('supabase') ||
           msg.contains('postgres') ||
@@ -387,6 +390,7 @@ class SupabaseService {
     String? vehicleType,
     String? vehiclePlate,
     String? vehicleCapacity,
+    bool kycConsentAccepted = false,
   }) async {
     final safeRole = role == 'driver' ? 'driver' : 'customer';
     final res = await _request(
@@ -399,6 +403,7 @@ class SupabaseService {
           'full_name': fullName.trim(),
           'phone': phone.trim(),
           'role': safeRole,
+          if (safeRole == 'driver') 'kyc_consent_accepted': kycConsentAccepted,
         },
       },
     );
@@ -436,6 +441,14 @@ class SupabaseService {
         vehiclePlate: vehiclePlate,
         vehicleCapacity: vehicleCapacity,
       );
+      if (kycConsentAccepted) {
+        try {
+          await _invokeEdgeFunction('driver-identity-kyc', {
+            'action': 'record_consent',
+            'consentAccepted': true,
+          });
+        } catch (_) {}
+      }
     }
 
     final ctx = await _loadContextForUser(userId);
@@ -515,8 +528,7 @@ class SupabaseService {
         '/rest/v1/platform_settings',
         requireAuth: true,
         query: {
-          'select':
-              'commission_percent,cash_enabled,razorpay_enabled,currency,quote_ttl_minutes,audit_note,updated_at',
+          'select': '*',
           'id': 'eq.true',
           'limit': '1',
         },
@@ -543,7 +555,7 @@ class SupabaseService {
         requireAuth: true,
         query: {
           'select':
-              'id,service_id,vehicle_category,base_fare_paise,included_distance_km,extra_per_km_paise,minimum_fare_paise,waiting_free_minutes,waiting_charge_per_min_paise,is_active,version_number',
+              'id,service_id,vehicle_category,base_fare_paise,included_distance_km,extra_per_km_paise,minimum_fare_paise,waiting_free_minutes,waiting_charge_per_min_paise,permitted_additional_charges,is_active,version_number',
           'is_active': 'eq.true',
           'order': 'effective_from.desc',
         },
@@ -565,22 +577,37 @@ class SupabaseService {
       final caps = res['capabilities'] is Map<String, dynamic>
           ? res['capabilities'] as Map<String, dynamic>
           : const <String, dynamic>{};
+      final settingsMap = res['settings'] is Map<String, dynamic>
+          ? res['settings'] as Map<String, dynamic>
+          : const <String, dynamic>{};
+      final methodsRaw = caps['supportedOnlineMethods'] is List
+          ? (caps['supportedOnlineMethods'] as List)
+              .map((e) => e.toString())
+              .toList()
+          : const ['UPI', 'Cards', 'Net Banking', 'Wallets'];
       return PaymentCapabilities(
         cashAvailable: caps['cashAvailable'] != false,
-        // Per release rule: Razorpay online payments remain disabled in mobile build
-        onlineAvailable: false,
-        onlineUnavailableReason:
-            'Online Razorpay checkout is disabled in this mobile release. Cash payment is supported.',
+        onlineAvailable: caps['onlineAvailable'] == true,
+        routeAvailable: caps['routeAvailable'] == true,
+        supportedOnlineMethods: methodsRaw,
+        onlineUnavailableReason: (caps['onlineUnavailableReason'] ??
+                'Online Razorpay checkout requires Test Mode secrets and Admin enablement.')
+            .toString(),
         pricingEdgeAvailable: true,
+        commissionPercent:
+            (settingsMap['commissionPercent'] as num?)?.round() ?? 25,
       );
     } catch (_) {
       final settings = await fetchPlatformSettings();
       return PaymentCapabilities(
         cashAvailable: settings.cashEnabled,
         onlineAvailable: false,
+        routeAvailable: false,
+        supportedOnlineMethods: const ['UPI', 'Cards', 'Net Banking'],
         onlineUnavailableReason:
-            'Online Razorpay checkout is disabled in this mobile release. Cash payment is supported.',
+            'Pricing & Razorpay Edge Functions are temporarily unavailable. Cash booking fallback applies if enabled.',
         pricingEdgeAvailable: false,
+        commissionPercent: settings.commissionPercent,
       );
     }
   }
@@ -597,6 +624,8 @@ class SupabaseService {
     required double pickupLng,
     required double dropLat,
     required double dropLng,
+    String paymentMethod = 'cash',
+    List<String> selectedAddonCodes = const [],
   }) async {
     final res = await _invokeEdgeFunction('calculate-quote', {
       'serviceId': serviceId ?? '',
@@ -608,7 +637,8 @@ class SupabaseService {
       'dropAddress': dropAddress.trim(),
       'pickupCoords': {'lat': pickupLat, 'lng': pickupLng},
       'dropCoords': {'lat': dropLat, 'lng': dropLng},
-      'paymentMethod': 'cash',
+      'paymentMethod': paymentMethod == 'razorpay' ? 'razorpay' : 'cash',
+      'selectedAddonCodes': selectedAddonCodes,
     });
     final qMap = res['quote'] is Map<String, dynamic>
         ? res['quote'] as Map<String, dynamic>
@@ -627,6 +657,47 @@ class SupabaseService {
     return BookingRecord.fromJson(bMap);
   }
 
+  Future<({String keyId, String orderId, int amountPaise, String paymentId})>
+      createRazorpayOrder(String quoteId) async {
+    final res = await _invokeEdgeFunction('create-razorpay-order', {
+      'quoteId': quoteId,
+      'acceptedQuote': true,
+    });
+    final keyId = (res['keyId'] ?? '').toString();
+    final orderId = (res['orderId'] ?? '').toString();
+    final paymentId = (res['paymentId'] ?? '').toString();
+    final amountPaise = (res['amountPaise'] as num?)?.round() ?? 0;
+    if (!keyId.startsWith('rzp_test_') || orderId.isEmpty || amountPaise <= 0) {
+      throw const _BackendException(
+        'Invalid Razorpay Test Mode order response from server.',
+      );
+    }
+    return (
+      keyId: keyId,
+      orderId: orderId,
+      amountPaise: amountPaise,
+      paymentId: paymentId,
+    );
+  }
+
+  Future<BookingRecord> verifyRazorpayPayment({
+    required String quoteId,
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) async {
+    final res = await _invokeEdgeFunction('verify-razorpay-payment', {
+      'quoteId': quoteId,
+      'razorpay_order_id': orderId,
+      'razorpay_payment_id': paymentId,
+      'razorpay_signature': signature,
+    });
+    final bMap = res['booking'] is Map<String, dynamic>
+        ? res['booking'] as Map<String, dynamic>
+        : throw const _BackendException('Payment verified but booking failed.');
+    return BookingRecord.fromJson(bMap);
+  }
+
   // --------------------------------------------------------------------------
   // CUSTOMER OPERATIONS
   // --------------------------------------------------------------------------
@@ -637,8 +708,7 @@ class SupabaseService {
       '/rest/v1/bookings',
       requireAuth: true,
       query: {
-        'select':
-            'id,booking_code,customer_id,driver_id,service_id,service,pickup_location,drop_location,vehicle_type,car_model,estimated_distance,status,created_at',
+        'select': '*',
         'customer_id': 'eq.$customerId',
         'order': 'created_at.desc',
       },
@@ -765,6 +835,48 @@ class SupabaseService {
     }).toList();
   }
 
+  Future<BookingRecord> createBookingWithBill({
+    required String serviceId,
+    required String serviceName,
+    required String vehicleType,
+    required String carModel,
+    required String pickupLocation,
+    required String dropLocation,
+    String? estimatedDistance,
+    required String paymentMethod, // 'CASH' | 'ONLINE'
+  }) async {
+    final res = await _request(
+      'POST',
+      '/rest/v1/rpc/create_booking_with_bill',
+      requireAuth: true,
+      body: {
+        'p_service_id': serviceId,
+        'p_vehicle_type': vehicleType,
+        'p_car_model': carModel.trim(),
+        'p_pickup_location': pickupLocation.trim(),
+        'p_drop_location': dropLocation.trim(),
+        'p_estimated_distance':
+            (estimatedDistance != null && estimatedDistance.trim().isNotEmpty)
+                ? estimatedDistance.trim()
+                : null,
+        'p_payment_method': paymentMethod.trim().toUpperCase(),
+      },
+    );
+    final rawMap = res is List
+        ? Map<String, dynamic>.from(res.first)
+        : Map<String, dynamic>.from(res as Map);
+    final created = BookingRecord.fromJson(rawMap);
+    try {
+      await _invokeEdgeFunction('dispatch-booking-notifications', {
+        'bookingId': created.id,
+        'eventType': 'new_booking',
+      });
+    } catch (_) {
+      // Best-effort notification dispatch
+    }
+    return created;
+  }
+
   Future<BookingRecord> createBooking({
     required String customerId,
     required String? serviceId,
@@ -817,6 +929,10 @@ class SupabaseService {
         Set<String> rejectedBookingIds,
         List<DriverEarningRecord> earnings,
         List<PaymentRecord> payments,
+        List<RazorpayTransferRecord> transfers,
+        List<DriverDailySettlement> settlements,
+        DriverPayoutAccount? payoutAccount,
+        DriverKycVerification? kycVerification,
       })> fetchDriverData(String driverId) async {
     final results = await Future.wait([
       _request(
@@ -824,8 +940,7 @@ class SupabaseService {
         '/rest/v1/bookings',
         requireAuth: true,
         query: {
-          'select':
-              'id,booking_code,customer_id,driver_id,service_id,service,pickup_location,drop_location,vehicle_type,car_model,estimated_distance,status,created_at',
+          'select': '*',
           'order': 'created_at.desc',
         },
       ),
@@ -842,6 +957,10 @@ class SupabaseService {
 
     List<DriverEarningRecord> earnings = const [];
     List<PaymentRecord> payments = const [];
+    List<RazorpayTransferRecord> transfers = const [];
+    List<DriverDailySettlement> settlements = const [];
+    DriverPayoutAccount? payoutAccount;
+    DriverKycVerification? kycVerification;
     final quoteByBooking = <String, BookingPriceQuote>{};
     final payByBooking = <String, PaymentRecord>{};
 
@@ -884,18 +1003,83 @@ class SupabaseService {
       }
     } catch (_) {}
 
-    final assignedIds = bookingList
+    try {
+      final trfRaw = await _request(
+        'GET',
+        '/rest/v1/razorpay_transfers',
+        requireAuth: true,
+        query: {
+          'select': '*',
+          'driver_id': 'eq.$driverId',
+          'order': 'created_at.desc',
+        },
+      );
+      if (trfRaw is List) {
+        transfers = trfRaw
+            .map((r) => RazorpayTransferRecord.fromJson(Map<String, dynamic>.from(r)))
+            .toList();
+      }
+    } catch (_) {}
+
+    try {
+      final setRaw = await _request(
+        'GET',
+        '/rest/v1/driver_daily_settlements',
+        requireAuth: true,
+        query: {
+          'select': '*',
+          'driver_id': 'eq.$driverId',
+          'order': 'settlement_date.desc',
+        },
+      );
+      if (setRaw is List) {
+        settlements = setRaw
+            .map((r) => DriverDailySettlement.fromJson(Map<String, dynamic>.from(r)))
+            .toList();
+      }
+    } catch (_) {}
+
+    try {
+      final accRaw = await _request(
+        'GET',
+        '/rest/v1/driver_payout_accounts',
+        requireAuth: true,
+        query: {'select': '*', 'driver_id': 'eq.$driverId', 'limit': '1'},
+      );
+      if (accRaw is List && accRaw.isNotEmpty) {
+        payoutAccount =
+            DriverPayoutAccount.fromJson(Map<String, dynamic>.from(accRaw.first));
+      }
+    } catch (_) {}
+
+    try {
+      final kycRaw = await _request(
+        'GET',
+        '/rest/v1/driver_kyc_verifications',
+        requireAuth: true,
+        query: {'select': '*', 'driver_id': 'eq.$driverId', 'limit': '1'},
+      );
+      if (kycRaw is List && kycRaw.isNotEmpty) {
+        kycVerification = DriverKycVerification.fromJson(
+          Map<String, dynamic>.from(kycRaw.first),
+        );
+      }
+    } catch (_) {}
+
+    final visibleBookingIds = bookingList
         .map((r) => Map<String, dynamic>.from(r))
-        .where((r) => r['driver_id']?.toString() == driverId)
+        .where((r) =>
+            r['driver_id']?.toString() == driverId ||
+            (r['status']?.toString() == 'Pending' && r['driver_id'] == null))
         .map((r) => r['id'].toString())
         .toList();
-    if (assignedIds.isNotEmpty) {
+    if (visibleBookingIds.isNotEmpty) {
       try {
         final qRaw = await _request(
           'GET',
           '/rest/v1/booking_price_quotes',
           requireAuth: true,
-          query: {'select': '*', 'booking_id': 'in.(${assignedIds.join(',')})'},
+          query: {'select': '*', 'booking_id': 'in.(${visibleBookingIds.join(',')})'},
         );
         if (qRaw is List) {
           for (final q in qRaw) {
@@ -929,7 +1113,127 @@ class SupabaseService {
       rejectedBookingIds: rejectedIds,
       earnings: earnings,
       payments: payments,
+      transfers: transfers,
+      settlements: settlements,
+      payoutAccount: payoutAccount,
+      kycVerification: kycVerification,
     );
+  }
+
+  Future<({DriverKycVerification? kycVerification, String? hostedUrl, String? reason})>
+      startDriverIdentityKyc({
+    required bool consentAccepted,
+    String action = 'start_kyc',
+  }) async {
+    final res = await _invokeEdgeFunction('driver-identity-kyc', {
+      'action': action,
+      'consentAccepted': consentAccepted,
+    });
+    final kycMap = res['kycVerification'] is Map<String, dynamic>
+        ? res['kycVerification'] as Map<String, dynamic>
+        : null;
+    final cap = res['kycCapability'] is Map<String, dynamic>
+        ? res['kycCapability'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    return (
+      kycVerification:
+          kycMap != null ? DriverKycVerification.fromJson(kycMap) : null,
+      hostedUrl: res['hostedKycUrl']?.toString(),
+      reason: cap['reason']?.toString(),
+    );
+  }
+
+  Future<DriverKycVerification?> syncDriverIdentityKyc([String? driverId]) async {
+    final res = await _invokeEdgeFunction('driver-identity-kyc', {
+      'action': 'sync_kyc',
+      if (driverId != null) 'driverId': driverId,
+    });
+    final kycMap = res['kycVerification'] is Map<String, dynamic>
+        ? res['kycVerification'] as Map<String, dynamic>
+        : null;
+    return kycMap != null ? DriverKycVerification.fromJson(kycMap) : null;
+  }
+
+  Future<({Map<String, dynamic> routeCapability, DriverPayoutAccount? account})>
+      onboardDriverLinkedAccount({
+    String? driverId,
+    required String accountHolderName,
+    required String bankName,
+    required String accountNumber,
+    String? confirmAccountNumber,
+    required String ifscCode,
+    required String email,
+    required String phone,
+    required bool consentAccepted,
+  }) async {
+    final res = await _invokeEdgeFunction('onboard-driver-linked-account', {
+      'action': 'onboard_bank',
+      if (driverId != null) 'driverId': driverId,
+      'accountHolderName': accountHolderName.trim(),
+      'bankName': bankName.trim(),
+      'accountNumber': accountNumber.trim(),
+      'confirmAccountNumber': (confirmAccountNumber ?? accountNumber).trim(),
+      'ifscCode': ifscCode.trim().toUpperCase(),
+      'email': email.trim(),
+      'phone': phone.trim(),
+      'consentAccepted': consentAccepted,
+    });
+    final cap = res['routeCapability'] is Map<String, dynamic>
+        ? res['routeCapability'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final accMap = res['payoutAccount'] is Map<String, dynamic>
+        ? res['payoutAccount'] as Map<String, dynamic>
+        : null;
+    return (
+      routeCapability: cap,
+      account: accMap != null ? DriverPayoutAccount.fromJson(accMap) : null,
+    );
+  }
+
+  Future<({DriverPayoutAccount? account, bool upiSupportedForRoute, String? message})>
+      onboardDriverUpiAccount({
+    String? driverId,
+    required String upiId,
+  }) async {
+    final res = await _invokeEdgeFunction('onboard-driver-linked-account', {
+      'action': 'onboard_upi',
+      if (driverId != null) 'driverId': driverId,
+      'upiId': upiId.trim(),
+    });
+    final accMap = res['payoutAccount'] is Map<String, dynamic>
+        ? res['payoutAccount'] as Map<String, dynamic>
+        : null;
+    return (
+      account: accMap != null ? DriverPayoutAccount.fromJson(accMap) : null,
+      upiSupportedForRoute: res['upiSupportedForRoute'] == true,
+      message: res['message']?.toString(),
+    );
+  }
+
+  Future<DriverPayoutAccount?> setDriverPreferredPayoutMethod({
+    String? driverId,
+    required String preferredMethod,
+  }) async {
+    final res = await _invokeEdgeFunction('onboard-driver-linked-account', {
+      'action': 'set_preferred_method',
+      if (driverId != null) 'driverId': driverId,
+      'preferredMethod': preferredMethod,
+    });
+    final accMap = res['payoutAccount'] is Map<String, dynamic>
+        ? res['payoutAccount'] as Map<String, dynamic>
+        : null;
+    return accMap != null ? DriverPayoutAccount.fromJson(accMap) : null;
+  }
+
+  Future<DriverPayoutAccount?> syncDriverLinkedAccount(String driverId) async {
+    final res = await _invokeEdgeFunction('onboard-driver-linked-account', {
+      'action': 'sync',
+      'driverId': driverId,
+    });
+    final accMap = res['payoutAccount'] is Map<String, dynamic>
+        ? res['payoutAccount'] as Map<String, dynamic>
+        : null;
+    return accMap != null ? DriverPayoutAccount.fromJson(accMap) : null;
   }
 
   Future<DriverProfile> toggleDriverOnline(String driverId, bool online) async {
@@ -946,21 +1250,110 @@ class SupabaseService {
   }
 
   Future<void> acceptBooking(String bookingId) async {
-    await _request(
-      'POST',
-      '/rest/v1/rpc/accept_booking',
-      requireAuth: true,
-      body: {'p_booking_id': bookingId},
-    );
+    try {
+      await _invokeEdgeFunction('driver-booking-action', {
+        'action': 'accept',
+        'bookingId': bookingId,
+      });
+    } catch (err) {
+      final msg = friendlyError(err);
+      if (msg.contains('(404)') || msg.toLowerCase().contains('not found')) {
+        await _request(
+          'POST',
+          '/rest/v1/rpc/accept_booking',
+          requireAuth: true,
+          body: {'p_booking_id': bookingId},
+        );
+      } else {
+        rethrow;
+      }
+    }
   }
 
   Future<void> rejectBooking(String bookingId, [String? reason]) async {
+    try {
+      await _invokeEdgeFunction('driver-booking-action', {
+        'action': 'reject',
+        'bookingId': bookingId,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      });
+    } catch (err) {
+      final msg = friendlyError(err);
+      if (msg.contains('(404)') || msg.toLowerCase().contains('not found')) {
+        await _request(
+          'POST',
+          '/rest/v1/rpc/reject_booking',
+          requireAuth: true,
+          body: {'p_booking_id': bookingId, 'p_reason': reason},
+        );
+      } else {
+        rethrow;
+      }
+    }
+  }
+
+  Future<void> registerPushToken({
+    required String userId,
+    String? driverId,
+    required String role,
+    required String fcmToken,
+  }) async {
     await _request(
       'POST',
-      '/rest/v1/rpc/reject_booking',
+      '/rest/v1/user_push_tokens',
       requireAuth: true,
-      body: {'p_booking_id': bookingId, 'p_reason': reason},
+      query: {'on_conflict': 'fcm_token'},
+      extraHeaders: {'Prefer': 'resolution=merge-duplicates,return=minimal'},
+      body: {
+        'user_id': userId,
+        if (driverId != null && driverId.isNotEmpty) 'driver_id': driverId,
+        'role': role,
+        'platform': 'android',
+        'fcm_token': fcmToken,
+        'is_active': true,
+        'last_seen_at': DateTime.now().toIso8601String(),
+        'updated_at': DateTime.now().toIso8601String(),
+      },
     );
+  }
+
+  Future<void> deactivatePushToken(String fcmToken) async {
+    await _request(
+      'PATCH',
+      '/rest/v1/user_push_tokens',
+      requireAuth: true,
+      query: {'fcm_token': 'eq.$fcmToken'},
+      body: {
+        'is_active': false,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+    );
+  }
+
+  Future<void> updateMyDriverLocation(double lat, double lng) async {
+    await _request(
+      'POST',
+      '/rest/v1/rpc/update_my_driver_location',
+      requireAuth: true,
+      body: {'p_lat': lat, 'p_lng': lng},
+    );
+  }
+
+  Future<BookingRecord?> fetchBookingById(String bookingId) async {
+    final res = await _request(
+      'GET',
+      '/rest/v1/bookings',
+      requireAuth: true,
+      query: {
+        'select': '*',
+        'id': 'eq.$bookingId',
+        'limit': '1',
+      },
+    );
+    if (res is List && res.isNotEmpty) {
+      return BookingRecord.fromJson(Map<String, dynamic>.from(res.first));
+    }
+    return null;
   }
 
   Future<void> updateDriverBookingStatus(
@@ -1009,7 +1402,14 @@ class SupabaseService {
         PlatformSettingsConfig platformSettings,
         List<ServicePricingItem> servicePricing,
         List<DriverEarningRecord> driverEarnings,
+        List<PaymentRecord> payments,
+        List<DriverPayoutAccount> payoutAccounts,
+        List<DriverKycVerification> driverKycs,
+        List<RazorpayTransferRecord> transfers,
+        List<DriverDailySettlement> dailySettlements,
+        List<PlatformSettlementRecord> platformSettlements,
         bool pricingSchemaReady,
+        bool routeSchemaReady,
       })> fetchAdminData() async {
     final results = await Future.wait([
       _request(
@@ -1045,8 +1445,7 @@ class SupabaseService {
         '/rest/v1/bookings',
         requireAuth: true,
         query: {
-          'select':
-              'id,booking_code,customer_id,driver_id,service_id,service,pickup_location,drop_location,vehicle_type,car_model,estimated_distance,status,created_at',
+          'select': '*',
           'order': 'created_at.desc',
         },
       ),
@@ -1060,7 +1459,14 @@ class SupabaseService {
     PlatformSettingsConfig platformSettings = PlatformSettingsConfig.defaults();
     List<ServicePricingItem> servicePricing = const [];
     List<DriverEarningRecord> driverEarnings = const [];
+    List<PaymentRecord> payments = const [];
+    List<DriverPayoutAccount> payoutAccounts = const [];
+    List<DriverKycVerification> driverKycs = const [];
+    List<RazorpayTransferRecord> transfers = const [];
+    List<DriverDailySettlement> dailySettlements = const [];
+    List<PlatformSettlementRecord> platformSettlements = const [];
     var pricingSchemaReady = false;
+    var routeSchemaReady = false;
 
     try {
       final psRows = await _request(
@@ -1073,7 +1479,7 @@ class SupabaseService {
         'GET',
         '/rest/v1/service_pricing',
         requireAuth: true,
-        query: {'select': '*', 'is_active': 'eq.true', 'order': 'effective_from.desc'},
+        query: {'select': '*', 'order': 'effective_from.desc'},
       );
       pricingSchemaReady = true;
       if (psRows is List && psRows.isNotEmpty) {
@@ -1090,14 +1496,119 @@ class SupabaseService {
         'GET',
         '/rest/v1/driver_earnings',
         requireAuth: true,
-        query: {'select': '*', 'order': 'created_at.desc', 'limit': '100'},
+        query: {'select': '*', 'order': 'created_at.desc', 'limit': '150'},
       );
       if (deRows is List) {
         driverEarnings = deRows
             .map((r) => DriverEarningRecord.fromJson(Map<String, dynamic>.from(r)))
             .toList();
       }
+      final payRows = await _request(
+        'GET',
+        '/rest/v1/payments',
+        requireAuth: true,
+        query: {'select': '*', 'order': 'created_at.desc', 'limit': '150'},
+      );
+      if (payRows is List) {
+        payments = payRows
+            .map((r) => PaymentRecord.fromJson(Map<String, dynamic>.from(r)))
+            .toList();
+      }
     } catch (_) {}
+
+    try {
+      final accRows = await _request(
+        'GET',
+        '/rest/v1/driver_payout_accounts',
+        requireAuth: true,
+        query: {'select': '*', 'order': 'created_at.desc'},
+      );
+      final trfRows = await _request(
+        'GET',
+        '/rest/v1/razorpay_transfers',
+        requireAuth: true,
+        query: {'select': '*', 'order': 'created_at.desc', 'limit': '150'},
+      );
+      final setRows = await _request(
+        'GET',
+        '/rest/v1/driver_daily_settlements',
+        requireAuth: true,
+        query: {'select': '*', 'order': 'settlement_date.desc', 'limit': '100'},
+      );
+      routeSchemaReady = true;
+      if (accRows is List) {
+        payoutAccounts = accRows
+            .map((r) => DriverPayoutAccount.fromJson(Map<String, dynamic>.from(r)))
+            .toList();
+      }
+      if (trfRows is List) {
+        transfers = trfRows
+            .map((r) => RazorpayTransferRecord.fromJson(Map<String, dynamic>.from(r)))
+            .toList();
+      }
+      if (setRows is List) {
+        dailySettlements = setRows
+            .map((r) => DriverDailySettlement.fromJson(Map<String, dynamic>.from(r)))
+            .toList();
+      }
+      try {
+        final kycRows = await _request(
+          'GET',
+          '/rest/v1/driver_kyc_verifications',
+          requireAuth: true,
+          query: {'select': '*', 'order': 'created_at.desc'},
+        );
+        if (kycRows is List) {
+          driverKycs = kycRows
+              .map((r) =>
+                  DriverKycVerification.fromJson(Map<String, dynamic>.from(r)))
+              .toList();
+        }
+        final pStlRows = await _request(
+          'GET',
+          '/rest/v1/platform_settlements',
+          requireAuth: true,
+          query: {'select': '*', 'order': 'settled_at.desc', 'limit': '50'},
+        );
+        if (pStlRows is List) {
+          platformSettlements = pStlRows
+              .map((r) =>
+                  PlatformSettlementRecord.fromJson(Map<String, dynamic>.from(r)))
+              .toList();
+        }
+      } catch (_) {}
+    } catch (_) {}
+
+    final payByBooking = {
+      for (final p in payments)
+        if (p.bookingId != null) p.bookingId!: p,
+    };
+
+    final quoteByBooking = <String, BookingPriceQuote>{};
+    if (pricingSchemaReady) {
+      try {
+        final qRows = await _request(
+          'GET',
+          '/rest/v1/booking_price_quotes',
+          requireAuth: true,
+          query: {
+            'select': '*',
+            'booking_id': 'not.is.null',
+            'order': 'created_at.desc',
+            'limit': '200',
+          },
+        );
+        if (qRows is List) {
+          for (final q in qRows) {
+            final parsed =
+                BookingPriceQuote.fromJson(Map<String, dynamic>.from(q));
+            if (parsed.bookingId != null) {
+              quoteByBooking[parsed.bookingId!] = parsed;
+            }
+          }
+        }
+      } catch (_) {}
+    }
 
     final profiles = profilesRaw
         .map((r) => UserProfile.fromJson(Map<String, dynamic>.from(r)))
@@ -1117,6 +1628,7 @@ class SupabaseService {
 
     final bookings = bookingsRaw.map((r) {
       final map = Map<String, dynamic>.from(r);
+      final bid = map['id'].toString();
       final cust = profileMap[map['customer_id']?.toString()];
       final drv = driverMap[map['driver_id']?.toString()];
       return BookingRecord.fromJson(
@@ -1127,6 +1639,8 @@ class SupabaseService {
         driverName: drv?.fullName,
         driverVehicle:
             drv != null ? '${drv.vehicleType} • ${drv.vehicleNumber}' : null,
+        quote: quoteByBooking[bid],
+        payment: payByBooking[bid],
       );
     }).toList();
 
@@ -1138,7 +1652,14 @@ class SupabaseService {
       platformSettings: platformSettings,
       servicePricing: servicePricing,
       driverEarnings: driverEarnings,
+      payments: payments,
+      payoutAccounts: payoutAccounts,
+      driverKycs: driverKycs,
+      transfers: transfers,
+      dailySettlements: dailySettlements,
+      platformSettlements: platformSettlements,
       pricingSchemaReady: pricingSchemaReady,
+      routeSchemaReady: routeSchemaReady,
     );
   }
 
@@ -1225,6 +1746,7 @@ class SupabaseService {
     required int commissionPercent,
     required bool cashEnabled,
     required bool razorpayEnabled,
+    required bool razorpayRouteEnabled,
     required int quoteTtlMinutes,
     required String auditNote,
   }) async {
@@ -1237,8 +1759,10 @@ class SupabaseService {
         'commission_percent': commissionPercent,
         'cash_enabled': cashEnabled,
         'razorpay_enabled': razorpayEnabled,
+        'razorpay_route_enabled': razorpayRouteEnabled,
         'quote_ttl_minutes': quoteTtlMinutes,
-        'audit_note': auditNote.trim().isEmpty ? 'Mobile admin update' : auditNote.trim(),
+        'audit_note':
+            auditNote.trim().isEmpty ? 'Mobile admin update' : auditNote.trim(),
       },
     );
   }
@@ -1250,6 +1774,8 @@ class SupabaseService {
     required int includedDistanceKm,
     required int extraPerKmPaise,
     required int minimumFarePaise,
+    List<AdditionalChargeOption> permittedAdditionalCharges = const [],
+    bool active = true,
   }) async {
     await _request(
       'POST',
@@ -1262,8 +1788,77 @@ class SupabaseService {
         'p_included_distance_km': includedDistanceKm,
         'p_extra_per_km_paise': extraPerKmPaise,
         'p_minimum_fare_paise': minimumFarePaise,
-        'p_activate': true,
+        'p_permitted_additional_charges':
+            permittedAdditionalCharges.map((e) => e.toJson()).toList(),
+        'p_activate': active,
       },
+    );
+  }
+
+  Future<void> adminSetPricingActive(String pricingId, bool active) async {
+    await _request(
+      'PATCH',
+      '/rest/v1/service_pricing',
+      requireAuth: true,
+      query: {'id': 'eq.$pricingId'},
+      body: {
+        'is_active': active,
+        'effective_until': active ? null : DateTime.now().toIso8601String(),
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> adminExecuteRouteTransfer(String bookingId) {
+    return _invokeEdgeFunction('execute-route-transfer', {
+      'bookingId': bookingId,
+    });
+  }
+
+  Future<Map<String, dynamic>> adminGenerateDailySettlements([
+    String? settlementDate,
+  ]) {
+    return _invokeEdgeFunction('generate-daily-settlements', {
+      if (settlementDate != null) 'settlementDate': settlementDate,
+    });
+  }
+
+  Future<Map<String, dynamic>> adminInitiateRazorpayRefund({
+    required String paymentId,
+    required String reason,
+    int? amountPaise,
+  }) {
+    return _invokeEdgeFunction('initiate-razorpay-refund', {
+      'paymentId': paymentId,
+      'reason': reason,
+      if (amountPaise != null) 'amountPaise': amountPaise,
+    });
+  }
+
+  Future<void> adminMarkCashReconciled(String paymentId) async {
+    await _request(
+      'POST',
+      '/rest/v1/rpc/admin_mark_cash_reconciled',
+      requireAuth: true,
+      body: {'p_payment_id': paymentId},
+    );
+  }
+
+  Future<
+      ({
+        bool available,
+        int? balancePaise,
+        String? reason,
+        List<PlatformSettlementRecord> settlements,
+      })> adminSyncPlatformSettlements() async {
+    final res = await _invokeEdgeFunction('sync-platform-settlements', {});
+    final rawList = res['settlements'] is List ? res['settlements'] as List : const [];
+    return (
+      available: res['available'] == true,
+      balancePaise: (res['balancePaise'] as num?)?.round(),
+      reason: res['reason']?.toString() ?? res['balanceNote']?.toString(),
+      settlements: rawList
+          .map((e) => PlatformSettlementRecord.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
     );
   }
 }

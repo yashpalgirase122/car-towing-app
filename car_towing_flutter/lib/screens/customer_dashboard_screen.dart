@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
 import '../models/app_models.dart';
+import '../services/push_notification_service.dart';
 import '../services/realtime_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/brand_widgets.dart';
@@ -35,10 +36,13 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen>
   List<TowingServiceItem> _services = const [];
   List<ServicePricingItem> _pricing = const [];
   PlatformSettingsConfig _settings = PlatformSettingsConfig.defaults();
+  PaymentCapabilities? _capabilities;
   List<BookingRecord> _bookings = const [];
   String _selectedServiceForBooking = 'Car Towing';
 
   StreamSubscription<RealtimeSyncEvent>? _rtSub;
+  StreamSubscription<BookingNotificationPayload>? _pushOpenSub;
+  StreamSubscription<BookingNotificationPayload>? _pushFgSub;
   Timer? _pollTimer;
   Timer? _debounce;
 
@@ -56,15 +60,45 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen>
         _scheduleSilentRefresh();
       }
     });
+    _pushOpenSub = PushNotificationService.instance.openedStream
+        .listen(_handlePushAssignment);
+    _pushFgSub = PushNotificationService.instance.foregroundStream
+        .listen(_handlePushAssignment);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending =
+          PushNotificationService.instance.consumePendingNotification();
+      if (pending != null && mounted) {
+        _handlePushAssignment(pending);
+      }
+    });
     _pollTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) _loadData(silent: true);
     });
+  }
+
+  Future<void> _handlePushAssignment(BookingNotificationPayload payload) async {
+    if (!mounted) return;
+    await _loadData(silent: true);
+    if (!mounted) return;
+    if (payload.eventType == 'driver_assigned') {
+      setState(() => _tabIndex = 2);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            payload.body ??
+                'Driver ${payload.driverName ?? ''} accepted booking ${payload.bookingCode ?? ''}.',
+          ),
+        ),
+      );
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _rtSub?.cancel();
+    _pushOpenSub?.cancel();
+    _pushFgSub?.cancel();
     _pollTimer?.cancel();
     _debounce?.cancel();
     super.dispose();
@@ -97,6 +131,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen>
         SupabaseService.instance.fetchActiveServicePricing(),
         SupabaseService.instance.fetchPlatformSettings(),
         SupabaseService.instance.fetchCustomerBookings(widget.profile.id),
+        SupabaseService.instance.fetchPaymentCapabilities(),
       ]);
       if (!mounted) return;
       final services = results[0] as List<TowingServiceItem>;
@@ -106,6 +141,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen>
         _pricing = results[1] as List<ServicePricingItem>;
         _settings = results[2] as PlatformSettingsConfig;
         _bookings = results[3] as List<BookingRecord>;
+        _capabilities = results[4] as PaymentCapabilities;
         if (activeServices.isNotEmpty &&
             !activeServices
                 .any((s) => s.serviceName == _selectedServiceForBooking)) {
@@ -152,9 +188,12 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen>
       ),
       BookTowingScreen(
         customerId: widget.profile.id,
+        customerEmail: widget.profile.email,
+        customerPhone: widget.profile.phone,
         services: _services,
         pricing: _pricing,
         settings: _settings,
+        paymentCapabilities: _capabilities,
         initialService: _selectedServiceForBooking,
         onBookingCreated: () async {
           await _loadData();
@@ -241,11 +280,15 @@ class _CustomerHomeBody extends StatelessWidget {
   final VoidCallback onOpenBookings;
 
   String? _startingRateLabel(String serviceId) {
-    final matches = pricing.where((p) => p.serviceId == serviceId).toList();
+    final matches =
+        pricing.where((p) => p.serviceId == serviceId && p.isActive).toList();
     if (matches.isEmpty) return null;
     matches.sort((a, b) => a.baseFarePaise.compareTo(b.baseFarePaise));
     final lowest = matches.first;
-    return 'From ${ServicePricingItem.formatInr(lowest.baseFarePaise)} • ${lowest.includedDistanceKm} km incl.';
+    if (matches.length > 1) {
+      return 'From ${ServicePricingItem.formatInr(lowest.baseFarePaise)} (by vehicle type)';
+    }
+    return 'Fixed Price: ${ServicePricingItem.formatInr(lowest.baseFarePaise)}';
   }
 
   @override

@@ -38,15 +38,18 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const { data: settings } = await adminClient
       .from('platform_settings')
-      .select('commission_percent, cash_enabled, razorpay_enabled, currency, quote_ttl_minutes')
+      .select('commission_percent, cash_enabled, razorpay_enabled, razorpay_route_enabled, currency, quote_ttl_minutes')
       .eq('id', true)
       .maybeSingle();
 
     const rzpCheck = getRazorpayTestEnv(false);
+    const routeEnabledEnv = String(Deno.env.get('RAZORPAY_ROUTE_ENABLED') || '').trim().toLowerCase() === 'true';
     const capabilities = {
       cashAvailable: Boolean(settings?.cash_enabled ?? true),
       onlineAvailable: Boolean(settings?.razorpay_enabled && rzpCheck.configured),
+      routeAvailable: Boolean(settings?.razorpay_enabled && settings?.razorpay_route_enabled && rzpCheck.configured && routeEnabledEnv),
       testModeOnly: true,
+      supportedOnlineMethods: ['UPI', 'Cards', 'Net Banking', 'Wallets'],
       onlineUnavailableReason: !settings?.razorpay_enabled
         ? 'Online payment is currently disabled by administrator.'
         : !rzpCheck.configured

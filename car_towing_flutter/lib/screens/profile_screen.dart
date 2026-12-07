@@ -15,12 +15,22 @@ class ProfileScreen extends StatefulWidget {
     super.key,
     required this.profile,
     this.driverProfile,
+    this.payoutAccount,
+    this.kycVerification,
+    this.pendingBalancePaise,
+    this.paidBalancePaise,
+    this.onManagePaymentAccount,
     required this.onProfileUpdated,
     required this.onSignedOut,
   });
 
   final UserProfile profile;
   final DriverProfile? driverProfile;
+  final DriverPayoutAccount? payoutAccount;
+  final DriverKycVerification? kycVerification;
+  final int? pendingBalancePaise;
+  final int? paidBalancePaise;
+  final VoidCallback? onManagePaymentAccount;
   final void Function(UserProfile updated) onProfileUpdated;
   final VoidCallback onSignedOut;
 
@@ -274,6 +284,87 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
+          if (widget.driverProfile != null) ...[
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Payment & Bank Details',
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        StatusPill(
+                          label: (widget.payoutAccount?.payoutsEnabled ?? false)
+                              ? 'Verified'
+                              : 'Pending',
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    _InfoRow(
+                      label: 'Identity Verification',
+                      value: widget.kycVerification?.verificationStatus ==
+                              'verified'
+                          ? 'Verified (Aadhaar KYC)'
+                          : widget.kycVerification?.verificationStatus ??
+                              'Not Started',
+                    ),
+                    _InfoRow(
+                      label: 'Primary Bank Account',
+                      value: widget.payoutAccount != null &&
+                              widget.payoutAccount!.bankAccountLast4 != '0000'
+                          ? '****${widget.payoutAccount!.bankAccountLast4} (${widget.payoutAccount!.ifscCode}) • ${widget.payoutAccount!.bankVerificationStatus}'
+                          : 'Not Added',
+                    ),
+                    if (widget.payoutAccount?.upiSupportedForRoute == true &&
+                        widget.payoutAccount?.upiId != null)
+                      _InfoRow(
+                        label: 'UPI ID',
+                        value:
+                            '${widget.payoutAccount!.upiId} (${widget.payoutAccount!.upiVerificationStatus})',
+                      ),
+                    _InfoRow(
+                      label: 'Preferred Method',
+                      value: widget.payoutAccount?.preferredPayoutMethod ==
+                                  'upi' &&
+                              (widget.payoutAccount?.upiSupportedForRoute ??
+                                  false)
+                          ? 'UPI ID'
+                          : 'Bank Account',
+                    ),
+                    if (widget.pendingBalancePaise != null)
+                      _InfoRow(
+                        label: 'Pending Balance',
+                        value: ServicePricingItem.formatInr(
+                            widget.pendingBalancePaise!),
+                      ),
+                    if (widget.paidBalancePaise != null)
+                      _InfoRow(
+                        label: 'Paid Balance',
+                        value: ServicePricingItem.formatInr(
+                            widget.paidBalancePaise!),
+                      ),
+                    if (widget.onManagePaymentAccount != null) ...[
+                      const SizedBox(height: 10),
+                      FilledButton.icon(
+                        onPressed: widget.onManagePaymentAccount,
+                        icon: const Icon(Icons.account_balance_wallet_outlined,
+                            size: 18),
+                        label: const Text('Manage Payment & Bank Details'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Card(
             child: Padding(
