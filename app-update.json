@@ -1,10 +1,11 @@
 {
-  "latest_version": "1.1.6",
-  "version_code": 16,
+  "latest_version": "1.1.7",
+  "version_code": 17,
   "minimum_supported_version": "1.0.0",
-  "apk_download_url": "https://github.com/yashpalgirase122/car-towing-app/releases/download/v1.1.6-b16/car-towing-app-v1.1.6.apk",
-  "apk_sha256": "07689de6df7054722ca2c4b96c170e6a3c75a458b7066358977ee5297efb5727",
-  "release_notes": "Fix AppSemanticVersion equality, BookTowingScreen Material radio wrapper/default, and widget scroll tests",
+  "apk_download_url": "https://github.com/yashpalgirase122/car-towing-app/releases/download/v1.1.7-b17/car-towing-app-v1.1.7.apk",
+  "apk_sha256": "ed17b89afa0834e280b428633a64d256fce42f597bcc9e8186937295e80c0ef9",
+  "apk_cert_sha256": "082aef6969cc67b7e616690de350fde8da5a68aa34caa76f3c31a9ba35de000c",
+  "release_notes": "Enforce production release keystore signing in CI and verify APK signing certificates",
   "force_update": false,
-  "updated_at": "2026-12-07T08:53:08Z"
+  "updated_at": "2026-12-07T09:22:24Z"
 }
