@@ -1,8 +1,10 @@
 {
-  "latest_version": "1.1.0",
-  "version_code": 2,
+  "latest_version": "1.1.6",
+  "version_code": 16,
   "minimum_supported_version": "1.0.0",
-  "apk_download_url": "https://github.com/yashpalgirase122/car-towing-app/releases/latest/download/app-release.apk",
-  "release_notes": "Admin-controlled fixed service pricing, vehicle-wise Car Towing pricing, Customer Bill generation, Cash/Online selection UI, and automatic in-app updates.",
-  "force_update": false
+  "apk_download_url": "https://github.com/yashpalgirase122/car-towing-app/releases/download/v1.1.6-b16/car-towing-app-v1.1.6.apk",
+  "apk_sha256": "07689de6df7054722ca2c4b96c170e6a3c75a458b7066358977ee5297efb5727",
+  "release_notes": "Fix AppSemanticVersion equality, BookTowingScreen Material radio wrapper/default, and widget scroll tests",
+  "force_update": false,
+  "updated_at": "2026-12-07T08:53:08Z"
 }
