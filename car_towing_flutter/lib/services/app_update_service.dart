@@ -60,6 +60,22 @@ class AppSemanticVersion implements Comparable<AppSemanticVersion> {
   bool operator >=(AppSemanticVersion other) => compareTo(other) >= 0;
 
   @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AppSemanticVersion &&
+        other.major == major &&
+        other.minor == minor &&
+        other.patch == patch &&
+        other.buildNumber == buildNumber;
+  }
+
+  @override
+  int get hashCode => Object.hash(major, minor, patch, buildNumber);
+
+  bool isSameBaseVersion(AppSemanticVersion other) =>
+      major == other.major && minor == other.minor && patch == other.patch;
+
+  @override
   String toString() =>
       buildNumber != null ? '$major.$minor.$patch+$buildNumber' : '$major.$minor.$patch';
 }
@@ -211,7 +227,7 @@ class AppUpdateService {
     final newerSem = latestSem > currentSem;
     final newerCode = manifest.versionCode != null &&
         currentVersionCode != null &&
-        latestSem == currentSem &&
+        latestSem.isSameBaseVersion(currentSem) &&
         manifest.versionCode! > currentVersionCode;
     final updateAvailable = newerSem || newerCode || belowMinimum;
     final isMandatory = manifest.forceUpdate || belowMinimum;

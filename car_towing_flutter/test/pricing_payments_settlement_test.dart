@@ -345,6 +345,13 @@ void main() {
         ),
       );
 
+      await tester.scrollUntilVisible(
+        find.text('Select Cash or Online to Confirm'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Customer Bill'), findsOneWidget);
       expect(find.text('Service Name: Car Towing'), findsOneWidget);
       expect(find.text('Vehicle Type: Sedan'), findsOneWidget);
@@ -355,6 +362,7 @@ void main() {
       expect(find.text('Online'), findsOneWidget);
       expect(find.text('Select Cash or Online to Confirm'), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Online'));
       await tester.tap(find.text('Online'));
       await tester.pump();
       expect(find.text('Confirm Booking (₹799 • ONLINE)'), findsOneWidget);
@@ -505,6 +513,14 @@ void main() {
       expect(find.text('Ready to Receive Payments'), findsOneWidget);
       expect(find.text('Account Verified'), findsOneWidget);
       expect(find.text('Bank: Verified'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Your Earnings: ₹750'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
       expect(find.text('Your Earnings: ₹750'), findsOneWidget);
       expect(find.text('Paid'), findsOneWidget);
 
@@ -562,6 +578,13 @@ void main() {
           ),
         ),
       );
+
+      await tester.scrollUntilVisible(
+        find.text('Manage Payment & Bank Details'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
 
       expect(find.text('Payment & Bank Details'), findsOneWidget);
       expect(find.text('****4321 (HDFC0001234) • verified'), findsOneWidget);

@@ -43,7 +43,7 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
   final _carModelCtrl = TextEditingController();
 
   late String _selectedService;
-  String _vehicleType = 'Hatchback';
+  String _vehicleType = 'Sedan';
   String? _selectedPaymentMethod; // null until selected: 'CASH' | 'ONLINE'
   String _activePinMode = 'pickup'; // 'pickup' | 'drop'
 
@@ -613,67 +613,70 @@ class _BookTowingScreenState extends State<BookTowingScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceBg,
+                      Material(
+                        color: AppColors.surfaceBg,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
+                          side: const BorderSide(color: AppColors.border),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Select Payment Method *',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                                color: AppColors.navy900,
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Select Payment Method *',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13.5,
+                                  color: AppColors.navy900,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            RadioGroup<String>(
-                              groupValue: _selectedPaymentMethod,
-                              onChanged: _submitting
-                                  ? (_) {}
-                                  : (val) => setState(
-                                      () => _selectedPaymentMethod = val),
-                              child: const Column(
-                                children: [
-                                  RadioListTile<String>(
-                                    contentPadding: EdgeInsets.zero,
-                                    value: 'CASH',
-                                    title: Text(
-                                      'Cash',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13.5,
+                              const SizedBox(height: 6),
+                              RadioGroup<String>(
+                                groupValue: _selectedPaymentMethod,
+                                onChanged: _submitting
+                                    ? (_) {}
+                                    : (val) => setState(
+                                        () => _selectedPaymentMethod = val),
+                                child: const Column(
+                                  children: [
+                                    RadioListTile<String>(
+                                      contentPadding: EdgeInsets.zero,
+                                      value: 'CASH',
+                                      title: Text(
+                                        'Cash',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        'Booking selection only (NOT_PAID until collected).',
+                                        style: TextStyle(fontSize: 12),
                                       ),
                                     ),
-                                    subtitle: Text(
-                                      'Booking selection only (NOT_PAID until collected).',
-                                      style: TextStyle(fontSize: 12),
-                                    ),
-                                  ),
-                                  RadioListTile<String>(
-                                    contentPadding: EdgeInsets.zero,
-                                    value: 'ONLINE',
-                                    title: Text(
-                                      'Online',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13.5,
+                                    RadioListTile<String>(
+                                      contentPadding: EdgeInsets.zero,
+                                      value: 'ONLINE',
+                                      title: Text(
+                                        'Online',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        'Selection only (PAYMENT_PENDING — gateway payment not active yet).',
+                                        style: TextStyle(fontSize: 12),
                                       ),
                                     ),
-                                    subtitle: Text(
-                                      'Selection only (PAYMENT_PENDING — gateway payment not active yet).',
-                                      style: TextStyle(fontSize: 12),
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
