@@ -83,25 +83,28 @@ jobs:
           test -d "$SDK_ROOT/build-tools/36.0.0"
           test -f "$SDK_ROOT/ndk/28.2.13676358/source.properties"
 
-      - name: Restore optional Android release signing from GitHub Secrets
+      - name: Restore Android release signing keystore from GitHub Secrets
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
-            cat > android/key.properties <<EOF
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "ERROR: Required Android release signing secrets are missing (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD, ANDROID_KEY_ALIAS)."
+            echo "Refusing to publish a release APK signed with an ephemeral debug keystore."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          test -s android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
           storePassword=${ANDROID_KEYSTORE_PASSWORD}
           keyPassword=${ANDROID_KEY_PASSWORD}
-          keyAlias=${ANDROID_KEY_ALIAS:-upload}
+          keyAlias=${ANDROID_KEY_ALIAS}
           storeFile=upload-keystore.jks
           EOF
-            echo "Release keystore configured from secrets."
-          else
-            echo "No ANDROID_KEYSTORE_BASE64 secret configured; Gradle will fall back cleanly."
-          fi
+          keytool -list -keystore android/app/upload-keystore.jks -alias "${ANDROID_KEY_ALIAS}" -storepass "${ANDROID_KEYSTORE_PASSWORD}" >/dev/null
+          echo "Verified production upload keystore configured from GitHub Secrets (alias: ${ANDROID_KEY_ALIAS})."
 
       - name: Compute automatic release version & release notes
         id: meta
@@ -198,19 +201,35 @@ jobs:
             --dart-define="APP_VERSION=${{ steps.meta.outputs.version_name }}" \
             --dart-define="APP_BUILD_NUMBER=${{ steps.meta.outputs.version_code }}"
 
-      - name: Verify APK exists, inspect size & compute SHA-256
+      - name: Verify APK exists, verify signature & compute SHA-256
         id: apk
+        shell: bash
         run: |
+          set -euo pipefail
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK_PATH"
           ls -lh "$APK_PATH"
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
+          VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK_PATH")
+          echo "$VERIFY_OUT"
+          if echo "$VERIFY_OUT" | grep -qi "CN=Android Debug"; then
+            echo "ERROR: Built APK is signed with Android Debug certificate! Aborting release."
+            exit 1
+          fi
+          CERT_SHA256=$(echo "$VERIFY_OUT" | awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}')
+          test -n "$CERT_SHA256"
+
           mkdir -p build/release-assets
           cp "$APK_PATH" "build/release-assets/${{ steps.meta.outputs.apk_asset_name }}"
           cp "$APK_PATH" "build/release-assets/app-release.apk"
           SHA256=$(sha256sum "$APK_PATH" | awk '{print $1}')
           echo "$SHA256  ${{ steps.meta.outputs.apk_asset_name }}" > "build/release-assets/${{ steps.meta.outputs.apk_asset_name }}.sha256"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "cert_sha256=$CERT_SHA256" >> "$GITHUB_OUTPUT"
           echo "APK SHA-256: $SHA256"
+          echo "APK Signing Cert SHA-256: $CERT_SHA256"
 
       - name: Publish immutable GitHub Release & APK assets
         working-directory: .
@@ -242,6 +261,7 @@ jobs:
           RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
           ASSET_NAME: ${{ steps.meta.outputs.apk_asset_name }}
           APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+          APK_CERT_SHA256: ${{ steps.apk.outputs.cert_sha256 }}
           FORCE_UPDATE: ${{ steps.meta.outputs.force_update }}
           RELEASE_NOTES: ${{ steps.meta.outputs.release_notes }}
         run: |
@@ -257,6 +277,7 @@ jobs:
               "minimum_supported_version": os.environ['MIN_SUPPORTED'],
               "apk_download_url": f"https://github.com/{repo}/releases/download/{tag}/{asset}",
               "apk_sha256": os.environ['APK_SHA256'],
+              "apk_cert_sha256": os.environ['APK_CERT_SHA256'],
               "release_notes": os.environ['RELEASE_NOTES'],
               "force_update": os.environ['FORCE_UPDATE'].lower() == 'true',
               "updated_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

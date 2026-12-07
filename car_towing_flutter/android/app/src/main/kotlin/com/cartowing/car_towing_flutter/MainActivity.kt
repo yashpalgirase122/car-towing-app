@@ -419,6 +419,32 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun readCertSha256Set(info: android.content.pm.PackageInfo?): Set<String> {
+        if (info == null) return emptySet()
+        val sigs = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION")
+                info.signatures
+            }
+        } catch (_: Exception) {
+            null
+        } ?: return emptySet()
+
+        val out = mutableSetOf<String>()
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        for (sig in sigs) {
+            try {
+                val hash = digest.digest(sig.toByteArray())
+                out.add(hash.joinToString("") { "%02x".format(it) })
+            } catch (_: Exception) {
+                // Ignore malformed entry
+            }
+        }
+        return out
+    }
+
     private fun verifyAndInstallApk(
         filePath: String?,
         expectedVersionCode: Long?,
@@ -460,16 +486,22 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        // Parse archive with Android's PackageManager before handing to system installer
+        // Parse archive with Android's PackageManager (including signing certs) before handing to installer
+        val sigFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
         val archiveInfo = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 packageManager.getPackageArchiveInfo(
                     apkFile.absolutePath,
-                    PackageManager.PackageInfoFlags.of(0)
+                    PackageManager.PackageInfoFlags.of(sigFlag.toLong())
                 )
             } else {
                 @Suppress("DEPRECATION")
-                packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                packageManager.getPackageArchiveInfo(apkFile.absolutePath, sigFlag)
             }
         } catch (_: Exception) {
             null
@@ -488,6 +520,33 @@ class MainActivity : FlutterActivity() {
             result.error(
                 "PACKAGE_MISMATCH",
                 "Update APK package (${archiveInfo.packageName}) does not match installed app ($packageName).",
+                null
+            )
+            return
+        }
+
+        val installedCerts = readCertSha256Set(
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    packageManager.getPackageInfo(
+                        packageName,
+                        PackageManager.PackageInfoFlags.of(sigFlag.toLong())
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.getPackageInfo(packageName, sigFlag)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        )
+        val archiveCerts = readCertSha256Set(archiveInfo)
+        if (installedCerts.isNotEmpty() && archiveCerts.isNotEmpty() &&
+            installedCerts.intersect(archiveCerts).isEmpty()
+        ) {
+            result.error(
+                "SIGNING_KEY_MISMATCH",
+                "This update uses a different signing certificate than your currently installed build. Uninstall the older build once and install this release APK cleanly so future updates install automatically in place.",
                 null
             )
             return
